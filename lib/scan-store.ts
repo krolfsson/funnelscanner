@@ -1,4 +1,4 @@
-import type { ScanRecord } from "@/lib/scan-types";
+import type { ScanRecord, SocialLinks } from "@/lib/scan-types";
 
 const g = globalThis as unknown as { __funnelscannerScanStore?: Map<string, ScanRecord> };
 
@@ -9,7 +9,9 @@ function store(): Map<string, ScanRecord> {
   return g.__funnelscannerScanStore;
 }
 
-export function createScan(pick: Pick<ScanRecord, "id" | "url">): ScanRecord {
+export function createScan(
+  pick: Pick<ScanRecord, "id" | "url"> & { social_links?: SocialLinks }
+): ScanRecord {
   const now = new Date().toISOString();
   const record: ScanRecord = {
     ...pick,

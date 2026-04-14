@@ -4,6 +4,7 @@ import type {
   FunnelAnalysis,
   PageClassificationRow,
 } from "@/lib/scan-types";
+import { openaiAnthropicThenOpenaiJudge } from "@/lib/cross-provider-judge";
 
 function safeDomain(inputUrl: string): string {
   try {
@@ -147,6 +148,15 @@ Return JSON:
 
   const raw = completion.choices[0]?.message?.content;
   if (!raw) throw new Error("OpenAI returned empty communication map");
-  return validateCommunicationMap(JSON.parse(raw));
+  const comms = validateCommunicationMap(JSON.parse(raw));
+
+  // Multi-provider: OpenAI analyst + Anthropic analyst → OpenAI judge (3 sentences).
+  comms.teaser = await openaiAnthropicThenOpenaiJudge({
+    openai,
+    topic: `${domain} — Communication map teaser`,
+    input: JSON.stringify(comms),
+  });
+
+  return comms;
 }
 

@@ -23,11 +23,11 @@ const config: Config = {
         foreground: "var(--foreground)",
         surface: "var(--surface)",
         brand: {
-          DEFAULT: "#59CD90",
-          hover: "#3ec57d",
-          soft: "#dff7ea",
-          muted: "#b9f0d3",
-          dark: "#1b6d3f",
+          DEFAULT: "#C86B67",
+          hover: "#b55f5b",
+          soft: "#f8e5e4",
+          muted: "#f1c9c7",
+          dark: "#6d3431",
         },
       },
       boxShadow: {

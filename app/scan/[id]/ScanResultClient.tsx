@@ -17,6 +17,16 @@ type StatusPayload = {
   error?: string;
 };
 
+function socialLabels(links: ScanRecord["social_links"]): string[] {
+  if (!links) return [];
+  const out: string[] = [];
+  if (links.tiktok) out.push("TikTok");
+  if (links.instagram) out.push("Instagram");
+  if (links.facebook) out.push("Facebook");
+  if (links.linkedin) out.push("LinkedIn");
+  return out;
+}
+
 type ProgressStep = {
   key: "crawl" | "structure" | "audit" | "map" | "rank" | "ready";
   label: string;
@@ -37,17 +47,20 @@ const PROGRESS_STEPS: ProgressStep[] = [
   {
     key: "audit",
     label: "Funnel + SEO audit",
-    detail: "Score phases and surface gaps (meta/OG/H1, proof, CTAs)",
+    detail:
+      "Two AI analysts compare notes (OpenAI ↔ Claude), then OpenAI judges the final 3-sentence executive summary",
   },
   {
     key: "map",
     label: "Communication map",
-    detail: "Match pages to flows (welcome, cart, post-purchase, ads)",
+    detail:
+      "Map pages to flows, then two AI analysts cross-check each other (OpenAI ↔ Claude) before the final judge summary",
   },
   {
     key: "rank",
     label: "Rank low-hanging wins",
-    detail: "Impact × effort prioritization of actions",
+    detail:
+      "Impact × effort prioritization, then OpenAI ↔ Claude debate and OpenAI judges the final teaser",
   },
   {
     key: "ready",
@@ -100,6 +113,34 @@ function blurWrap(paid: boolean, children: React.ReactNode) {
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-transparent via-white/70 to-white" />
     </div>
   );
+}
+
+function Pill({
+  children,
+  tone = "neutral",
+}: {
+  children: React.ReactNode;
+  tone?: "neutral" | "money" | "warn" | "success";
+}) {
+  const cls =
+    tone === "money"
+      ? "border-brand-muted bg-brand-soft text-brand-dark"
+      : tone === "warn"
+        ? "border-amber-200 bg-amber-50 text-amber-800"
+        : tone === "success"
+          ? "border-slate-200 bg-slate-50 text-slate-800"
+          : "border-slate-200 bg-white text-slate-700";
+  return (
+    <span className={`inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-semibold ${cls}`}>
+      {children}
+    </span>
+  );
+}
+
+function impactTone(impact?: string): "money" | "warn" | "neutral" {
+  if (impact === "high") return "money";
+  if (impact === "medium") return "warn";
+  return "neutral";
 }
 
 export function ScanResultClient() {
@@ -268,6 +309,40 @@ export function ScanResultClient() {
         <>
           {funnelScores ? <ScorecardPreview scores={funnelScores} /> : null}
 
+          {!paid && socialLabels(scan.social_links).length ? (
+            <section className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-card sm:p-8">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <p className="text-sm font-semibold text-slate-900">Social media screening (locked)</p>
+                  <p className="mt-1 text-xs text-slate-600">
+                    Profiles detected — we summarize positioning, CTAs, and traffic paths in the full report.
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {socialLabels(scan.social_links).map((l) => (
+                    <Pill key={l}>{l}</Pill>
+                  ))}
+                  <Pill tone="warn">Locked</Pill>
+                </div>
+              </div>
+            </section>
+          ) : null}
+
+          {!paid ? (
+            <section className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-card sm:p-8">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <p className="text-sm font-semibold text-slate-900">Revenue opportunities (locked)</p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Pill tone="money">High impact</Pill>
+                  <Pill tone="warn">Low-hanging wins</Pill>
+                  <Pill>Consultant walkthrough</Pill>
+                </div>
+              </div>
+            </section>
+          ) : null}
+
           {scan.funnel_analysis ? (
             <section className="space-y-6">
               <h2 className="text-lg font-semibold tracking-tight text-slate-900">
@@ -308,9 +383,13 @@ export function ScanResultClient() {
                   <div>
                     <p className="text-sm font-semibold text-slate-900">🎯 Consideration</p>
                     {!paid ? (
-                      <p className="mt-1 text-sm text-slate-600">
-                        {scan.funnel_analysis.consideration.teaser}
-                      </p>
+                      <div className="mt-2 space-y-3">
+                        <div className="flex flex-wrap gap-2">
+                          <Pill tone="money">Revenue lift</Pill>
+                          <Pill>Trust & proof</Pill>
+                          <Pill>Decision friction</Pill>
+                        </div>
+                      </div>
                     ) : null}
                   </div>
                   {!paid ? (
@@ -340,9 +419,13 @@ export function ScanResultClient() {
                   <div>
                     <p className="text-sm font-semibold text-slate-900">💰 Conversion</p>
                     {!paid ? (
-                      <p className="mt-1 text-sm text-slate-600">
-                        {scan.funnel_analysis.conversion.teaser}
-                      </p>
+                      <div className="mt-2 space-y-3">
+                        <div className="flex flex-wrap gap-2">
+                          <Pill tone="money">Checkout leaks</Pill>
+                          <Pill>Friction</Pill>
+                          <Pill>Offer clarity</Pill>
+                        </div>
+                      </div>
                     ) : null}
                   </div>
                   {!paid ? (
@@ -372,9 +455,13 @@ export function ScanResultClient() {
                   <div>
                     <p className="text-sm font-semibold text-slate-900">❤️ Retention</p>
                     {!paid ? (
-                      <p className="mt-1 text-sm text-slate-600">
-                        {scan.funnel_analysis.retention.teaser}
-                      </p>
+                      <div className="mt-2 space-y-3">
+                        <div className="flex flex-wrap gap-2">
+                          <Pill tone="money">Repeat revenue</Pill>
+                          <Pill>Email capture</Pill>
+                          <Pill>Loyalty hooks</Pill>
+                        </div>
+                      </div>
                     ) : null}
                   </div>
                   {!paid ? (
@@ -404,9 +491,14 @@ export function ScanResultClient() {
                   <div>
                     <p className="text-sm font-semibold text-slate-900">🗺️ Communication map</p>
                     {!paid ? (
-                      <p className="mt-1 text-sm text-slate-600">
-                        {scan.communication_map?.teaser ?? "We mapped your pages to key marketing flows."}
-                      </p>
+                      <div className="mt-2 space-y-3">
+                        <div className="flex flex-wrap gap-2">
+                          <Pill>Welcome</Pill>
+                          <Pill>Abandoned cart</Pill>
+                          <Pill>Post‑purchase</Pill>
+                          <Pill>Retargeting</Pill>
+                        </div>
+                      </div>
                     ) : null}
                   </div>
                   {!paid ? (
@@ -440,9 +532,13 @@ export function ScanResultClient() {
                   <div>
                     <p className="text-sm font-semibold text-slate-900">✅ Priority actions</p>
                     {!paid ? (
-                      <p className="mt-1 text-sm text-slate-600">
-                        {scan.action_list?.teaser ?? "We identified a prioritized action plan."}
-                      </p>
+                      <div className="mt-2 space-y-3">
+                        <div className="flex flex-wrap gap-2">
+                          <Pill tone="money">High impact</Pill>
+                          <Pill tone="warn">Fast wins</Pill>
+                          <Pill>Prioritized</Pill>
+                        </div>
+                      </div>
                     ) : null}
                   </div>
                   {!paid ? (
@@ -457,13 +553,15 @@ export function ScanResultClient() {
                   <div className="mt-5 space-y-3">
                     {(scan.action_list?.actions ?? []).slice(0, 5).map((a) => (
                       <div key={a.rank} className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                        <p className="text-sm font-semibold text-slate-900">
-                          #{a.rank} {a.action}
-                        </p>
-                        <p className="mt-1 text-xs text-slate-600">
-                          Impact: <span className="font-semibold">{a.impact}</span> · Effort:{" "}
-                          <span className="font-semibold">{a.effort}</span>
-                        </p>
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <p className="text-sm font-semibold text-slate-900">
+                            #{a.rank} {a.action}
+                          </p>
+                          <div className="flex flex-wrap gap-2">
+                            <Pill tone={impactTone(a.impact)}>{String(a.impact).toUpperCase()} impact</Pill>
+                            <Pill>{String(a.effort).toUpperCase()} effort</Pill>
+                          </div>
+                        </div>
                         <p className="mt-2 text-sm text-slate-700">{a.details}</p>
                       </div>
                     ))}

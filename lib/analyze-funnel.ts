@@ -1,5 +1,6 @@
 import OpenAI from "openai";
 import type { FunnelAnalysis, PageClassificationRow } from "@/lib/scan-types";
+import { openaiAnthropicThenOpenaiJudge } from "@/lib/cross-provider-judge";
 
 function clamp(n: number, min: number, max: number): number {
   if (!Number.isFinite(n)) return min;
@@ -82,7 +83,6 @@ const SYSTEM = `You are a senior CRM and Marketing Automation strategist with 15
 Return ONLY valid JSON (no markdown).
 
 Writing constraints:
-- Keep each recommendation item to max 2 sentences.
 - Keep teasers to max 2 sentences.`;
 
 export async function analyzeFunnel(params: {
@@ -142,6 +142,30 @@ Return JSON with this exact shape:
   const raw = completion.choices[0]?.message?.content;
   if (!raw) throw new Error("OpenAI returned empty funnel analysis");
 
-  return validateFunnelAnalysis(JSON.parse(raw));
+  const analysis = validateFunnelAnalysis(JSON.parse(raw));
+
+  // Multi-provider: OpenAI analyst + Anthropic analyst → OpenAI judge (3 sentences).
+  analysis.awareness.teaser = await openaiAnthropicThenOpenaiJudge({
+    openai,
+    topic: `${domain} — Awareness teaser`,
+    input: JSON.stringify(analysis.awareness),
+  });
+  analysis.consideration.teaser = await openaiAnthropicThenOpenaiJudge({
+    openai,
+    topic: `${domain} — Consideration teaser`,
+    input: JSON.stringify(analysis.consideration),
+  });
+  analysis.conversion.teaser = await openaiAnthropicThenOpenaiJudge({
+    openai,
+    topic: `${domain} — Conversion teaser`,
+    input: JSON.stringify(analysis.conversion),
+  });
+  analysis.retention.teaser = await openaiAnthropicThenOpenaiJudge({
+    openai,
+    topic: `${domain} — Retention teaser`,
+    input: JSON.stringify(analysis.retention),
+  });
+
+  return analysis;
 }
 

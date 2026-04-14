@@ -1,5 +1,6 @@
 import OpenAI from "openai";
 import type { ActionList, CommunicationMap, FunnelAnalysis } from "@/lib/scan-types";
+import { openaiAnthropicThenOpenaiJudge } from "@/lib/cross-provider-judge";
 
 function validateActionList(raw: unknown): ActionList {
   if (typeof raw !== "object" || raw === null) throw new Error("Action list: invalid JSON root");
@@ -89,6 +90,15 @@ Return JSON:
 
   const raw = completion.choices[0]?.message?.content;
   if (!raw) throw new Error("OpenAI returned empty action list");
-  return validateActionList(JSON.parse(raw));
+  const list = validateActionList(JSON.parse(raw));
+
+  // Multi-provider: OpenAI analyst + Anthropic analyst → OpenAI judge (3 sentences).
+  list.teaser = await openaiAnthropicThenOpenaiJudge({
+    openai,
+    topic: "Prioritized actions teaser",
+    input: JSON.stringify(list.actions.slice(0, 10)),
+  });
+
+  return list;
 }
 

@@ -75,6 +75,10 @@ export type ActionList = {
   teaser: string;
 };
 
+export type SocialPlatform = "tiktok" | "instagram" | "facebook" | "linkedin";
+
+export type SocialLinks = Partial<Record<SocialPlatform, string>>;
+
 export type ScanRecord = {
   id: string;
   url: string;
@@ -85,6 +89,7 @@ export type ScanRecord = {
   createdAt: string;
   updatedAt: string;
   paid?: boolean;
+  social_links?: SocialLinks;
   pages_found?: number;
   pages?: CrawledPage[];
   classifications?: PageClassificationRow[];

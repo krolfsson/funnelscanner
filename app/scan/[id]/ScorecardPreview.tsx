@@ -3,9 +3,9 @@
 import type { HeuristicFunnelScores } from "@/lib/scorecard-heuristic";
 
 function ringStroke(score: number): string {
-  if (score >= 65) return "#059669";
+  if (score >= 65) return "#C86B67";
   if (score >= 40) return "#0ea5e9";
-  return "#f97316";
+  return "#ef4444";
 }
 
 function ScoreRing({ score }: { score: number }) {
@@ -59,10 +59,10 @@ function PhaseBar({
   const pct = (score / 10) * 100;
   const barColor =
     score >= 7
-      ? "bg-emerald-600"
+      ? "bg-brand"
       : score >= 4
         ? "bg-sky-500"
-        : "bg-orange-400";
+        : "bg-red-500";
 
   return (
     <div className="space-y-2">
