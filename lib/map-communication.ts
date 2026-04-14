@@ -1,0 +1,152 @@
+import OpenAI from "openai";
+import type {
+  CommunicationMap,
+  FunnelAnalysis,
+  PageClassificationRow,
+} from "@/lib/scan-types";
+
+function safeDomain(inputUrl: string): string {
+  try {
+    const u = new URL(/^https?:\/\//i.test(inputUrl) ? inputUrl : `https://${inputUrl}`);
+    return u.hostname;
+  } catch {
+    return inputUrl;
+  }
+}
+
+function compactClassifications(rows: PageClassificationRow[]) {
+  return rows.map((r) => ({
+    url: r.url,
+    title: r.title,
+    page_type: r.data.page_type,
+    funnel_stage: r.data.funnel_stage,
+    has_cta: r.data.has_cta,
+    cta_type: r.data.cta_type,
+    has_social_proof: r.data.has_social_proof,
+    has_email_signup: r.data.has_email_signup,
+    has_reviews: r.data.has_reviews,
+    seo_basics: r.data.seo_basics,
+    quality_notes: r.data.quality_notes,
+  }));
+}
+
+function validateCommunicationMap(raw: unknown): CommunicationMap {
+  if (typeof raw !== "object" || raw === null) throw new Error("Comms map: invalid JSON root");
+  const obj = raw as Record<string, unknown>;
+  const flows = Array.isArray(obj.flows) ? obj.flows : [];
+  const teaser = typeof obj.teaser === "string" ? obj.teaser : "";
+
+  const normalizedFlows = flows
+    .filter((f) => typeof f === "object" && f !== null)
+    .map((f) => f as Record<string, unknown>)
+    .map((f) => ({
+      channel: typeof f.channel === "string" ? f.channel : "email",
+      name: typeof f.name === "string" ? f.name : "Flow",
+      status:
+        f.status === "ready" || f.status === "partial" || f.status === "missing"
+          ? (f.status as "ready" | "partial" | "missing")
+          : "partial",
+      priority:
+        f.priority === "critical" ||
+        f.priority === "high" ||
+        f.priority === "medium" ||
+        f.priority === "low"
+          ? (f.priority as "critical" | "high" | "medium" | "low")
+          : "medium",
+      steps: Array.isArray(f.steps)
+        ? f.steps
+            .filter((s) => typeof s === "object" && s !== null)
+            .map((s) => s as Record<string, unknown>)
+            .map((s) => ({
+              step: Number(s.step) || 0,
+              description: typeof s.description === "string" ? s.description : "",
+              existing_page: typeof s.existing_page === "string" ? s.existing_page : null,
+              action:
+                s.action === "use_existing" || s.action === "create_new"
+                  ? (s.action as "use_existing" | "create_new")
+                  : ("use_existing" as const),
+              note: typeof s.note === "string" ? s.note : "",
+            }))
+            .filter((s) => s.step > 0 && s.description.length > 0)
+            .slice(0, 15)
+        : [],
+      recommendation: typeof f.recommendation === "string" ? f.recommendation : "",
+    }))
+    .slice(0, 20);
+
+  return { flows: normalizedFlows, teaser };
+}
+
+const SYSTEM = `You are a senior Marketing Automation strategist. Return ONLY valid JSON (no markdown).
+
+Writing constraints:
+- Keep the flow-level "recommendation" to max 2 sentences.
+- Keep the top-level "teaser" to max 2 sentences.`;
+
+export async function mapCommunication(params: {
+  siteUrl: string;
+  classifiedPages: PageClassificationRow[];
+  funnelAnalysis: FunnelAnalysis;
+}): Promise<CommunicationMap> {
+  const apiKey = process.env.OPENAI_API_KEY;
+  if (!apiKey) throw new Error("Missing OPENAI_API_KEY in environment");
+
+  const openai = new OpenAI({ apiKey });
+  const domain = safeDomain(params.siteUrl);
+  const classifiedPages = JSON.stringify(compactClassifications(params.classifiedPages.slice(0, 50)));
+  const funnelAnalysis = JSON.stringify(params.funnelAnalysis);
+
+  const completion = await openai.chat.completions.create({
+    model: process.env.OPENAI_MODEL ?? "gpt-4o",
+    temperature: 0.2,
+    response_format: { type: "json_object" },
+    messages: [
+      { role: "system", content: SYSTEM },
+      {
+        role: "user",
+        content: `Site: ${domain}
+
+Classified pages:
+${classifiedPages}
+
+Funnel analysis:
+${funnelAnalysis}
+
+Map existing pages to the marketing flows they should be used in, and identify missing pages that must be created.
+
+Flows to map:
+- EMAIL: Welcome, Abandoned Cart, Post Purchase, Win-back, Review Request, VIP/Loyalty, Re-engagement
+- PAID ADS: Top/Middle/Bottom retargeting, Google Shopping, Google Search
+- ON-SITE: Pop-ups/email capture, Exit intent, Cross-sell/upsell
+
+Return JSON:
+{
+  "flows": [
+    {
+      "channel": "email|paid_ads|on_site",
+      "name": "Welcome Flow",
+      "status": "ready|partial|missing",
+      "priority": "critical|high|medium|low",
+      "steps": [
+        {
+          "step": 1,
+          "description": "...",
+          "existing_page": "/path-or-full-url-or-null",
+          "action": "use_existing|create_new",
+          "note": "..."
+        }
+      ],
+      "recommendation": "..."
+    }
+  ],
+  "teaser": "..."
+}`,
+      },
+    ],
+  });
+
+  const raw = completion.choices[0]?.message?.content;
+  if (!raw) throw new Error("OpenAI returned empty communication map");
+  return validateCommunicationMap(JSON.parse(raw));
+}
+
