@@ -39,7 +39,8 @@ function truncate(text: string, maxChars: number): string {
 }
 
 export async function classifyPage(
-  page: { url: string; title: string; markdown: string }
+  page: { url: string; title: string; markdown: string },
+  opts?: { focusNotes?: string }
 ): Promise<PageClassification> {
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) {
@@ -48,6 +49,10 @@ export async function classifyPage(
 
   const openai = new OpenAI({ apiKey });
   const content = truncate(page.markdown || "(no body text)", 14_000);
+  const focus =
+    opts?.focusNotes && opts.focusNotes.trim().length > 0
+      ? `\n\nClient focus (prioritize when relevant):\n${opts.focusNotes.trim()}`
+      : "";
 
   const completion = await openai.chat.completions.create({
     model: process.env.OPENAI_MODEL ?? "gpt-4o",
@@ -65,7 +70,7 @@ export async function classifyPage(
 URL: ${page.url}
 Title: ${page.title}
 Content (markdown):
-${content}`,
+${content}${focus}`,
       },
     ],
   });

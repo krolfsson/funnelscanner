@@ -3,9 +3,9 @@
 import type { HeuristicFunnelScores } from "@/lib/scorecard-heuristic";
 
 function ringStroke(score: number): string {
-  if (score >= 65) return "#C86B67";
-  if (score >= 40) return "#0ea5e9";
-  return "#ef4444";
+  if (score >= 65) return "#000435";
+  if (score >= 40) return "#111827";
+  return "#6b7280";
 }
 
 function ScoreRing({ score }: { score: number }) {
@@ -57,12 +57,7 @@ function PhaseBar({
   score: number;
 }) {
   const pct = (score / 10) * 100;
-  const barColor =
-    score >= 7
-      ? "bg-brand"
-      : score >= 4
-        ? "bg-sky-500"
-        : "bg-red-500";
+  const barColor = score >= 7 ? "bg-brand" : score >= 4 ? "bg-slate-700" : "bg-slate-300";
 
   return (
     <div className="space-y-2">
@@ -89,7 +84,7 @@ export function ScorecardPreview({ scores }: { scores: HeuristicFunnelScores }) 
         Funnel score
       </p>
       <p className="mb-6 text-center text-xs leading-relaxed text-slate-500">
-        Quick heuristic from page tags — full multi-step GPT scoring ships next.
+        Quick snapshot across the funnel (0–100).
       </p>
 
       <div className="flex flex-col items-center gap-8 sm:flex-row sm:items-start sm:justify-center sm:gap-12">

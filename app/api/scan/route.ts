@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { normalizeScanUrl } from "@/lib/normalize-url";
 import { runScanPipeline } from "@/lib/run-scan-pipeline";
 import { createScan } from "@/lib/scan-store";
-import type { SocialLinks } from "@/lib/scan-types";
+import type { ScanMode, SocialLinks } from "@/lib/scan-types";
 
 export async function POST(req: Request) {
   let body: unknown;
@@ -25,6 +25,38 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Send a `url` string in the body" }, { status: 400 });
   }
 
+  const mode: ScanMode =
+    typeof body === "object" &&
+    body !== null &&
+    "mode" in body &&
+    (body as { mode?: unknown }).mode === "flows"
+      ? "flows"
+      : "domain";
+
+  const flow_urlsRaw =
+    typeof body === "object" && body !== null && "flow_urls" in body
+      ? (body as { flow_urls?: unknown }).flow_urls
+      : undefined;
+
+  const flow_urls =
+    Array.isArray(flow_urlsRaw) && flow_urlsRaw.length
+      ? Array.from(
+          new Set(
+            flow_urlsRaw
+              .filter((v): v is string => typeof v === "string")
+              .map((v) => v.trim())
+              .filter(Boolean)
+          )
+        ).slice(0, 8)
+      : undefined;
+
+  if (mode === "flows" && (!flow_urls || flow_urls.length === 0)) {
+    return NextResponse.json(
+      { error: "When mode is `flows`, send at least one non-empty string in `flow_urls`." },
+      { status: 400 }
+    );
+  }
+
   const social_links: SocialLinks | undefined =
     typeof body === "object" &&
     body !== null &&
@@ -44,6 +76,17 @@ export async function POST(req: Request) {
         )
       : undefined;
 
+  const rawFocus =
+    typeof body === "object" &&
+    body !== null &&
+    "focus_notes" in body &&
+    typeof (body as { focus_notes?: unknown }).focus_notes === "string"
+      ? (body as { focus_notes: string }).focus_notes.trim()
+      : "";
+
+  const focus_notes =
+    rawFocus.length > 0 ? rawFocus.slice(0, 800) : undefined;
+
   try {
     normalizeScanUrl(url);
   } catch (e) {
@@ -52,7 +95,7 @@ export async function POST(req: Request) {
   }
 
   const id = randomUUID();
-  createScan({ id, url, social_links });
+  createScan({ id, url, mode, flow_urls, social_links, focus_notes });
 
   void runScanPipeline(id).catch(() => {
     // Errors are persisted on the scan record; avoid unhandledRejection.

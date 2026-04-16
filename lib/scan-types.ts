@@ -75,13 +75,30 @@ export type ActionList = {
   teaser: string;
 };
 
+/** 3–4 improvement-focused bullets per specialist lens (UI scorecard). */
+export type SpecialistFocus = {
+  cro: string[];
+  crm: string[];
+  seo: string[];
+  content: string[];
+  business: string[];
+};
+
 export type SocialPlatform = "tiktok" | "instagram" | "facebook" | "linkedin";
 
 export type SocialLinks = Partial<Record<SocialPlatform, string>>;
 
+export type ScanMode = "domain" | "flows";
+
 export type ScanRecord = {
   id: string;
   url: string;
+  /** Scan mode: full domain crawl vs explicit flow URLs */
+  mode?: ScanMode;
+  /** Optional explicit flow URLs to always include (signup, checkout, pricing, etc.) */
+  flow_urls?: string[];
+  /** Optional client notes: what to prioritize in crawl + AI review */
+  focus_notes?: string;
   status: ScanStatus;
   phaseLabel: string;
   progress: number;
@@ -96,4 +113,6 @@ export type ScanRecord = {
   funnel_analysis?: FunnelAnalysis;
   communication_map?: CommunicationMap;
   action_list?: ActionList;
+  /** Optional; otherwise client derives bullets from funnel + crawl data. */
+  specialist_focus?: SpecialistFocus;
 };

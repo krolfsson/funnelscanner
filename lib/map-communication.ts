@@ -88,6 +88,7 @@ export async function mapCommunication(params: {
   siteUrl: string;
   classifiedPages: PageClassificationRow[];
   funnelAnalysis: FunnelAnalysis;
+  focusNotes?: string;
 }): Promise<CommunicationMap> {
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) throw new Error("Missing OPENAI_API_KEY in environment");
@@ -96,6 +97,10 @@ export async function mapCommunication(params: {
   const domain = safeDomain(params.siteUrl);
   const classifiedPages = JSON.stringify(compactClassifications(params.classifiedPages.slice(0, 50)));
   const funnelAnalysis = JSON.stringify(params.funnelAnalysis);
+  const focus =
+    params.focusNotes && params.focusNotes.trim().length > 0
+      ? `\n\nClient focus notes (prioritize in flows/steps):\n${params.focusNotes.trim()}`
+      : "";
 
   const completion = await openai.chat.completions.create({
     model: process.env.OPENAI_MODEL ?? "gpt-4o",
@@ -112,6 +117,7 @@ ${classifiedPages}
 
 Funnel analysis:
 ${funnelAnalysis}
+${focus}
 
 Map existing pages to the marketing flows they should be used in, and identify missing pages that must be created.
 

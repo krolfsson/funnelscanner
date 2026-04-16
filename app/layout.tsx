@@ -1,5 +1,5 @@
-import type { Metadata } from "next";
-import { Bebas_Neue } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Baloo_2 } from "next/font/google";
 import localFont from "next/font/local";
 import { SiteHeader } from "./components/SiteHeader";
 import "./globals.css";
@@ -15,16 +15,48 @@ const geistMono = localFont({
   weight: "100 900",
 });
 
-const bebasNeue = Bebas_Neue({
+const siftioWordmark = Baloo_2({
   subsets: ["latin"],
-  weight: "400",
+  weight: ["500", "600", "700"],
   variable: "--font-wordmark",
 });
 
+const siteUrl =
+  process.env.NEXT_PUBLIC_SITE_URL ??
+  (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000");
+
+export const viewport: Viewport = {
+  themeColor: "#1E1B4B",
+};
+
 export const metadata: Metadata = {
-  title: "FunnelScanner",
+  metadataBase: new URL(siteUrl),
+  title: {
+    default: "FunnelScanner",
+    template: "%s · FunnelScanner",
+  },
   description:
-    "Crawl your site, map pages to funnel stages with LLMs — before your competitor’s agency deck does.",
+    "Find funnel leaks and fast wins. We crawl your site, map pages to funnel stages, and deliver a consultant-led action plan.",
+  applicationName: "FunnelScanner",
+  icons: {
+    icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
+    shortcut: ["/icon.svg"],
+    apple: ["/icon.svg"],
+  },
+  openGraph: {
+    type: "website",
+    siteName: "FunnelScanner",
+    title: "FunnelScanner",
+    description:
+      "Find funnel leaks and fast wins. We crawl your site, map pages to funnel stages, and deliver a consultant-led action plan.",
+    url: "/",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "FunnelScanner",
+    description:
+      "Find funnel leaks and fast wins. We crawl your site, map pages to funnel stages, and deliver a consultant-led action plan.",
+  },
 };
 
 export default function RootLayout({
@@ -35,7 +67,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body
-        className={`${geistSans.variable} ${geistMono.variable} ${bebasNeue.variable} min-h-screen font-sans antialiased text-foreground`}
+        className={`${geistSans.variable} ${geistMono.variable} ${siftioWordmark.variable} min-h-screen font-sans antialiased text-foreground`}
       >
         <SiteHeader />
         {children}

@@ -3,43 +3,71 @@ import { ScanStartForm } from "./components/ScanStartForm";
 export default function Home() {
   return (
     <main className="min-h-[calc(100vh-3.5rem)] bg-background">
-      <div className="mx-auto max-w-5xl px-6 pb-8 pt-8 sm:px-8 sm:pb-14 sm:pt-12">
+      <div className="mesh-bg">
+        <div className="mx-auto max-w-5xl px-6 pb-10 pt-6 sm:px-8 sm:pb-16 sm:pt-8">
         <div className="mx-auto flex max-w-2xl flex-col items-center text-center">
-          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">
-            Live crawl · LLM layer · Human experience
-          </p>
-          <h1 className="mt-3 text-balance text-3xl font-semibold tracking-tight text-brand sm:text-[2.5rem] sm:leading-tight">
-            Find the leaks in your funnel — and the fastest wins to fix them.
+          <div className="mb-2 inline-flex flex-wrap items-center justify-center gap-2">
+            <span className="y2k-sticker rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.22em] text-slate-700">
+              Live crawl
+            </span>
+            <span className="y2k-sticker rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.22em] text-slate-700">
+              OpenAI + Claude
+            </span>
+            <span className="y2k-sticker rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.22em] text-slate-700">
+              Human polish
+            </span>
+          </div>
+          <h1 className="mt-3 text-balance text-[1.6rem] font-semibold leading-[1.12] tracking-tight text-slate-950 sm:text-[2.35rem] sm:leading-tight">
+            <span className="y2k-chrome animate-shimmer">Clarity</span>{" "}
+            <span className="text-slate-900">where others add complexity.</span>
           </h1>
-          <p className="mx-auto mt-3 max-w-md text-[15px] leading-relaxed text-foreground/80">
-            Drop a domain. We crawl it, run pages through a model, and map them to awareness → consideration →
-            conversion → retention.
-          </p>
-          <ul className="mx-auto mt-2 w-full max-w-md space-y-1.5 text-left text-xs leading-relaxed text-foreground/70">
+          <ul className="mx-auto mt-4 w-full max-w-md space-y-1.5 text-left text-xs leading-relaxed text-foreground/70">
             <li className="flex gap-2">
               <span className="w-4 text-center text-emerald-600">✓</span>
               <span>
-                <span className="font-semibold text-foreground/80">OpenAI</span> drafts the analysis.
+                Two AIs review your entire site: <span className="font-semibold text-foreground/80">OpenAI</span> +{" "}
+                <span className="font-semibold text-foreground/80">Anthropic Claude</span>.
               </span>
             </li>
             <li className="flex gap-2">
               <span className="w-4 text-center text-emerald-600">✓</span>
               <span>
-                <span className="font-semibold text-foreground/80">Anthropic Claude</span> provides an independent second opinion.
+                They <span className="font-semibold text-foreground/80">cross-check each other</span> (AI ↔ AI) before we lock conclusions.
               </span>
             </li>
             <li className="flex gap-2">
               <span className="w-4 text-center text-emerald-600">✓</span>
               <span>
-                <span className="font-semibold text-foreground/80">OpenAI</span> reconciles both into a premium{" "}
-                <span className="font-semibold text-foreground/80">2‑sentence</span> executive summary.
+                We map pages by <span className="font-semibold text-foreground/80">funnel stage</span> and{" "}
+                <span className="font-semibold text-foreground/80">competency area</span>, then generate an action-first analysis.
+              </span>
+            </li>
+            <li className="flex gap-2">
+              <span className="w-4 text-center text-emerald-600">✓</span>
+              <span>
+                A <span className="font-semibold text-foreground/80">human layer (20 years experience)</span> does final hand‑polish — advanced
+                under the hood, simple to act on.
+              </span>
+            </li>
+            <li className="flex gap-2">
+              <span className="w-4 text-center text-emerald-600">✓</span>
+              <span>
+                Not a niche tool — just the right depth, across the board.
               </span>
             </li>
           </ul>
 
-          <div className="mx-auto mt-5 w-full max-w-xl rounded-2xl border border-slate-200/90 bg-surface p-4 shadow-card sm:p-6">
+          <div className="mx-auto mt-6 w-full max-w-xl rounded-2xl p-4 shadow-card glass sm:p-6">
             <ScanStartForm />
-            <div className="relative mt-3 overflow-hidden rounded-xl border border-slate-200 bg-background/40">
+          </div>
+
+          <div className="mx-auto mt-5 w-full max-w-xl rounded-2xl p-4 text-left shadow-card glass sm:mt-6 sm:p-6">
+            <p className="text-base font-semibold text-brand sm:text-lg">Pricing</p>
+            <p className="mt-1 text-xs leading-relaxed text-foreground/70">
+              Start free. Unlock the full report when you want the action plan + walkthrough.
+            </p>
+
+            <div className="relative mt-4 overflow-hidden rounded-xl border border-slate-200 bg-background/40">
               <div className="grid grid-cols-[78px_minmax(0,1fr)_96px] border-b border-slate-200 px-3 py-2 text-left text-[11px] font-semibold uppercase tracking-[0.18em] text-foreground/60 sm:grid-cols-[96px_minmax(0,1fr)_132px] sm:px-4">
                 <div>Plan</div>
                 <div>Includes</div>
@@ -48,12 +76,7 @@ export default function Home() {
 
               <div className="grid grid-cols-[78px_minmax(0,1fr)_96px] px-3 py-3 text-left sm:grid-cols-[96px_minmax(0,1fr)_132px] sm:px-4">
                 <div className="pr-2 sm:pr-3">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-foreground/60">
-                    Free
-                  </p>
-                  <p className="mt-1 text-lg font-semibold tracking-tight text-emerald-600 sm:text-xl">
-                    Preview
-                  </p>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-foreground/60">Free</p>
                 </div>
 
                 <div className="px-2 sm:px-3">
@@ -63,18 +86,16 @@ export default function Home() {
                       <span>Awareness preview + score</span>
                     </li>
                     <li className="flex gap-2">
-                      <span className="w-4 text-center text-red-600">✕</span>
+                      <span className="w-4 text-center text-slate-400">—</span>
                       <span className="text-foreground/60">55 min consultancy walkthrough</span>
                     </li>
                   </ul>
                 </div>
 
                 <div className="pl-2 text-right sm:pl-3">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-foreground/60">
-                    0 SEK
-                  </p>
-                  <p className="mt-1 text-2xl font-semibold tracking-tight text-emerald-600 sm:text-3xl">
-                    Free
+                  <p className="text-xs font-semibold uppercase tracking-wide text-foreground/60">Free</p>
+                  <p className="mt-1 whitespace-nowrap text-lg font-semibold tracking-tight text-emerald-600 sm:text-xl">
+                    {"0\u00A0SEK"}
                   </p>
                 </div>
               </div>
@@ -83,12 +104,7 @@ export default function Home() {
 
               <div className="grid grid-cols-[78px_minmax(0,1fr)_96px] px-3 py-3 text-left sm:grid-cols-[96px_minmax(0,1fr)_132px] sm:px-4">
                 <div className="pr-2 sm:pr-3">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-foreground/60">
-                    Full
-                  </p>
-                  <p className="mt-1 text-lg font-semibold tracking-tight text-foreground sm:text-xl">
-                    Full analysis
-                  </p>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-foreground/60">Full</p>
                 </div>
 
                 <div className="px-2 sm:px-3">
@@ -105,11 +121,9 @@ export default function Home() {
                 </div>
 
                 <div className="pl-2 text-right sm:pl-3">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-foreground/60">
-                    One-time
-                  </p>
-                  <p className="mt-1 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
-                    7 990 SEK
+                  <p className="text-xs font-semibold uppercase tracking-wide text-foreground/60">One-time</p>
+                  <p className="mt-1 whitespace-nowrap text-lg font-semibold tracking-tight text-brand sm:text-xl">
+                    {"7\u00A0990\u00A0SEK"}
                   </p>
                 </div>
               </div>
@@ -119,7 +133,7 @@ export default function Home() {
             </div>
           </div>
 
-          <div className="mx-auto mt-4 w-full max-w-xl rounded-2xl border border-slate-200/90 bg-surface p-4 text-left shadow-card sm:mt-5 sm:p-6">
+          <div className="mx-auto mt-5 w-full max-w-xl rounded-2xl p-4 text-left shadow-card glass sm:mt-6 sm:p-6">
             <p className="text-base font-semibold text-brand sm:text-lg">
               What you get (premium, consultant-led)
             </p>
@@ -145,8 +159,15 @@ export default function Home() {
               <li className="flex gap-3">
                 <span className="mt-0.5 w-5 shrink-0 text-center text-emerald-600">✓</span>
                 <span>
+                  <span className="font-semibold">OpenAI + Claude reasoning layer</span> — two independent analysts
+                  compare notes (OpenAI ↔ Claude), then a final judge merges it into a clear executive summary.
+                </span>
+              </li>
+              <li className="flex gap-3">
+                <span className="mt-0.5 w-5 shrink-0 text-center text-emerald-600">✓</span>
+                <span>
                   <span className="font-semibold">Funnel + SEO audit</span> — we score gaps like meta descriptions,
-                  Open Graph, H1s, CTAs, and proof.
+                  Open Graph, H1s, CTAs, messaging clarity, and proof.
                 </span>
               </li>
               <li className="flex gap-3">
@@ -160,7 +181,14 @@ export default function Home() {
                 <span className="mt-0.5 w-5 shrink-0 text-center text-emerald-600">✓</span>
                 <span>
                   <span className="font-semibold">Prioritized action plan</span> — impact × effort ranking so you know
-                  the fastest wins first.
+                  the fastest wins first, plus what to do next.
+                </span>
+              </li>
+              <li className="flex gap-3">
+                <span className="mt-0.5 w-5 shrink-0 text-center text-emerald-600">✓</span>
+                <span>
+                  <span className="font-semibold">Human polish</span> — we sanity‑check priorities, remove fluff, and
+                  turn findings into an actionable plan you can execute.
                 </span>
               </li>
               <li className="flex gap-3">
@@ -173,6 +201,7 @@ export default function Home() {
             </ul>
           </div>
         </div>
+      </div>
       </div>
     </main>
   );

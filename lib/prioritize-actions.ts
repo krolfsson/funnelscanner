@@ -43,6 +43,7 @@ Writing constraints:
 export async function prioritizeActions(params: {
   funnelAnalysis: FunnelAnalysis;
   communicationMap: CommunicationMap;
+  focusNotes?: string;
 }): Promise<ActionList> {
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) throw new Error("Missing OPENAI_API_KEY in environment");
@@ -50,6 +51,10 @@ export async function prioritizeActions(params: {
   const openai = new OpenAI({ apiKey });
   const funnelAnalysis = JSON.stringify(params.funnelAnalysis);
   const communicationMap = JSON.stringify(params.communicationMap);
+  const focus =
+    params.focusNotes && params.focusNotes.trim().length > 0
+      ? `\n\nClient focus notes (bias ranking toward these):\n${params.focusNotes.trim()}`
+      : "";
 
   const completion = await openai.chat.completions.create({
     model: process.env.OPENAI_MODEL ?? "gpt-4o",
@@ -66,6 +71,7 @@ ${funnelAnalysis}
 
 Communication map:
 ${communicationMap}
+${focus}
 
 Rank actions by Impact x Effort. Put High Impact + Low Effort first.
 

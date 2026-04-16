@@ -88,6 +88,7 @@ Writing constraints:
 export async function analyzeFunnel(params: {
   siteUrl: string;
   classifiedPages: PageClassificationRow[];
+  focusNotes?: string;
 }): Promise<FunnelAnalysis> {
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) {
@@ -100,6 +101,10 @@ export async function analyzeFunnel(params: {
   // Token guard: keep only first N rows (classification is already capped, but be safe).
   const capped = params.classifiedPages.slice(0, 50);
   const payload = JSON.stringify(compactClassifications(capped));
+  const focus =
+    params.focusNotes && params.focusNotes.trim().length > 0
+      ? `\n\nClient focus notes (treat as high priority):\n${params.focusNotes.trim()}`
+      : "";
 
   const completion = await openai.chat.completions.create({
     model: process.env.OPENAI_MODEL ?? "gpt-4o",
@@ -113,6 +118,7 @@ export async function analyzeFunnel(params: {
 
 Here are all pages, already classified:
 ${payload}
+${focus}
 
 Analyze the site across four funnel phases. For each phase:
 1) What exists (with specific URLs)

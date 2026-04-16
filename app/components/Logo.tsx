@@ -19,11 +19,10 @@ export function Logo({ variant = "full", className = "" }: LogoProps) {
   return (
     <span className={`inline-flex items-center ${className}`}>
       <span
-        className="text-[22px] leading-none tracking-[0.12em]"
-        style={{ fontFamily: "var(--font-wordmark), var(--font-geist-sans), system-ui" }}
+        className="text-[30px] leading-none tracking-[0.04em] font-semibold text-brand"
+        style={{ fontFamily: "var(--font-wordmark), system-ui, -apple-system, BlinkMacSystemFont" }}
       >
-        <span className="text-brand">FUNNEL</span>
-        <span className="text-foreground">SCANNER</span>
+        Siftio
       </span>
     </span>
   );

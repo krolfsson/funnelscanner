@@ -1,6 +1,10 @@
 import { classifyPage } from "@/lib/classify-page";
 import { analyzeFunnel } from "@/lib/analyze-funnel";
+import type { CrawledPage } from "@/lib/crawl-map";
+import { buildSiftioTestDemoPayload, isSiftioTestDemoInput } from "@/lib/demo-scan";
 import { crawlSiteHttp } from "@/lib/crawl-site-http";
+import { fetchDrillDownFlowPages, mergeCrawledPagesByUrl } from "@/lib/drill-down-flow-pages";
+import { fetchUrlAsMinimalCrawledPage } from "@/lib/minimal-fetch-page";
 import { mapCommunication } from "@/lib/map-communication";
 import { normalizeScanUrl } from "@/lib/normalize-url";
 import { prioritizeActions } from "@/lib/prioritize-actions";
@@ -11,6 +15,11 @@ const CLASSIFY_CAP = Math.min(
   50,
   Math.max(1, Number(process.env.SCAN_CLASSIFY_CAP || 12))
 );
+
+function isInsufficientCreditsError(e: unknown): boolean {
+  const msg = e instanceof Error ? e.message : String(e);
+  return /402|insufficient credits/i.test(msg);
+}
 
 function shouldSkipClassification(url: string): boolean {
   try {
@@ -26,24 +35,170 @@ function shouldSkipClassification(url: string): boolean {
   }
 }
 
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function runSiftioTestDemoScan(scanId: string, displayUrl: string): Promise<void> {
+  const { pages, classifications, funnel_analysis, communication_map, action_list, specialist_focus } =
+    buildSiftioTestDemoPayload();
+
+  patchScan(scanId, {
+    status: "crawling",
+    phaseLabel: "Demo mode: building SIFTIOTEST scorecard (no crawl)…",
+    progress: 18,
+    pages_found: pages.length,
+    pages,
+  });
+  await sleep(250);
+
+  patchScan(scanId, {
+    status: "classifying",
+    phaseLabel: "Demo mode: injecting sample page classifications…",
+    progress: 42,
+    pages_found: pages.length,
+    pages,
+    classifications,
+  });
+  await sleep(250);
+
+  patchScan(scanId, {
+    status: "analyzing",
+    phaseLabel: "Demo mode: injecting sample funnel analysis…",
+    progress: 62,
+    pages_found: pages.length,
+    pages,
+    classifications,
+    funnel_analysis,
+  });
+  await sleep(200);
+
+  patchScan(scanId, {
+    status: "mapping",
+    phaseLabel: "Demo mode: injecting sample communication map…",
+    progress: 78,
+    pages_found: pages.length,
+    pages,
+    classifications,
+    funnel_analysis,
+    communication_map,
+  });
+  await sleep(200);
+
+  patchScan(scanId, {
+    status: "prioritizing",
+    phaseLabel: "Demo mode: injecting sample prioritized actions…",
+    progress: 92,
+    pages_found: pages.length,
+    pages,
+    classifications,
+    funnel_analysis,
+    communication_map,
+    action_list,
+  });
+  await sleep(150);
+
+  patchScan(scanId, {
+    status: "complete",
+    phaseLabel: `Demo report ready — ${displayUrl} (no Firecrawl / no OpenAI)`,
+    progress: 100,
+    pages_found: pages.length,
+    pages,
+    classifications,
+    funnel_analysis,
+    communication_map,
+    action_list,
+    specialist_focus,
+    paid: true,
+  });
+}
+
 export async function runScanPipeline(scanId: string): Promise<void> {
   const initial = getScan(scanId);
   if (!initial) return;
 
   try {
     const startUrl = normalizeScanUrl(initial.url);
+    const demo = isSiftioTestDemoInput({ url: initial.url, flow_urls: initial.flow_urls });
+    if (demo) {
+      await runSiftioTestDemoScan(scanId, startUrl);
+      return;
+    }
+
+    const scanMode = initial.mode ?? "domain";
+    const flowUrls = (initial.flow_urls ?? []).filter(Boolean);
+    const focusNotes = initial.focus_notes?.trim();
 
     patchScan(scanId, {
       status: "crawling",
-      phaseLabel: "Crawling site (discovering pages)…",
+      phaseLabel:
+        scanMode === "flows"
+          ? "Fetching specified flow URLs…"
+          : "Crawling site (discovering pages)…",
       progress: 12,
     });
 
-    const pages = await crawlSiteHttp(startUrl, {
-      limit: Number(process.env.SCAN_CRAWL_LIMIT || 25),
-      timeoutSeconds: 240,
-      pollIntervalSeconds: 2,
-    });
+    let usedFirecrawlFallback = false;
+    let pages: CrawledPage[] = [];
+
+    if (scanMode === "flows" && flowUrls.length > 0) {
+      const collected: CrawledPage[] = [];
+      for (const raw of flowUrls) {
+        const single = await fetchUrlAsMinimalCrawledPage(raw);
+        if (single) collected.push(single);
+      }
+      if (!collected.length) {
+        throw new Error("No flow URLs could be fetched — check that they are reachable pages.");
+      }
+      pages = collected;
+    } else {
+      try {
+        pages = await crawlSiteHttp(startUrl, {
+          // Lower default keeps Firecrawl credit use down (402 = insufficient credits).
+          limit: Number(process.env.SCAN_CRAWL_LIMIT || 8),
+          timeoutSeconds: 240,
+          // Slightly slower polling reduces 429 (req/min) on small Firecrawl plans.
+          pollIntervalSeconds: Math.max(
+            2,
+            Number(process.env.FIRECRAWL_POLL_INTERVAL_SECONDS ?? 4)
+          ),
+        });
+      } catch (e) {
+        const disableFb = process.env.SCAN_DISABLE_FIRECRAWL_FALLBACK === "1";
+        if (disableFb || !isInsufficientCreditsError(e)) {
+          throw e;
+        }
+        const single = await fetchUrlAsMinimalCrawledPage(startUrl);
+        if (!single) {
+          throw e;
+        }
+        pages = [single];
+        usedFirecrawlFallback = true;
+        patchScan(scanId, {
+          phaseLabel:
+            "Limited mode: Firecrawl has no credits — using homepage fetch only. Top up at firecrawl.dev/pricing for a full crawl.",
+          progress: 14,
+          pages_found: 1,
+          pages,
+        });
+      }
+    }
+
+    // Extra single-page scrapes cost credits; default 0 — set SCAN_DRILL_DOWN_MAX=3–6 when you have budget.
+    const drillMax =
+      usedFirecrawlFallback || scanMode === "flows"
+        ? 0
+        : Math.max(0, Math.min(12, Number(process.env.SCAN_DRILL_DOWN_MAX ?? 0)));
+    if (drillMax > 0) {
+      patchScan(scanId, {
+        phaseLabel: "Drilling into key flows (cart, checkout, forms)…",
+        progress: 16,
+        pages_found: pages.length,
+        pages,
+      });
+      const extra = await fetchDrillDownFlowPages(startUrl, pages, { maxExtra: drillMax });
+      pages = mergeCrawledPagesByUrl(pages, extra);
+    }
 
     patchScan(scanId, {
       status: "classifying",
@@ -71,7 +226,7 @@ export async function runScanPipeline(scanId: string): Promise<void> {
 
     for (let i = 0; i < toClassify.length; i++) {
       const page = toClassify[i];
-      const data = await classifyPage(page);
+      const data = await classifyPage(page, { focusNotes });
       classifications.push({ url: page.url, title: page.title, data });
 
       const pct = 28 + Math.round((32 * (i + 1)) / toClassify.length);
@@ -92,6 +247,7 @@ export async function runScanPipeline(scanId: string): Promise<void> {
     const funnelAnalysis = await analyzeFunnel({
       siteUrl: initial.url,
       classifiedPages: classifications,
+      focusNotes,
     });
 
     patchScan(scanId, {
@@ -105,6 +261,7 @@ export async function runScanPipeline(scanId: string): Promise<void> {
       siteUrl: initial.url,
       classifiedPages: classifications,
       funnelAnalysis,
+      focusNotes,
     });
 
     patchScan(scanId, {
@@ -117,6 +274,7 @@ export async function runScanPipeline(scanId: string): Promise<void> {
     const actionList = await prioritizeActions({
       funnelAnalysis,
       communicationMap: commsMap,
+      focusNotes,
     });
 
     patchScan(scanId, {
