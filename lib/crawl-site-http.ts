@@ -132,7 +132,12 @@ function isInsufficientCreditsError(e: unknown): boolean {
 
 export async function crawlSiteHttp(
   startUrl: string,
-  options: { limit?: number; timeoutSeconds?: number; pollIntervalSeconds?: number } = {}
+  options: {
+    limit?: number;
+    timeoutSeconds?: number;
+    pollIntervalSeconds?: number;
+    onlyMainContent?: boolean;
+  } = {}
 ): Promise<CrawledPage[]> {
   const apiKey = process.env.FIRECRAWL_API_KEY;
   if (!apiKey) {
@@ -143,6 +148,7 @@ export async function crawlSiteHttp(
   const limit = options.limit ?? 100;
   const timeoutMs = (options.timeoutSeconds ?? 300) * 1000;
   const pollMs = Math.max(1000, (options.pollIntervalSeconds ?? 2) * 1000);
+  const onlyMainContent = options.onlyMainContent ?? true;
 
   const limits = crawlStartLimitFallbacks(limit);
   let startBody: { success?: boolean; id?: string; error?: string } | undefined;
@@ -157,7 +163,7 @@ export async function crawlSiteHttp(
           limit: tryLimit,
           scrapeOptions: {
             formats: ["markdown"],
-            onlyMainContent: true,
+            onlyMainContent,
           },
         }),
       })) as { success?: boolean; id?: string; error?: string };

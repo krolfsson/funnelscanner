@@ -78,12 +78,14 @@ function validateFunnelAnalysis(raw: unknown): FunnelAnalysis {
   };
 }
 
-const SYSTEM = `You are a senior CRM and Marketing Automation strategist with 15 years of e-commerce experience. You analyze websites from a full-funnel perspective.
+const SYSTEM = `You help e-commerce and marketing teams understand their site. You are practical and direct, like a colleague who has run growth for a few years — not a keynote speaker.
 
 Return ONLY valid JSON (no markdown).
 
 Writing constraints:
-- Keep teasers to max 2 sentences.`;
+- Findings and recommendations: plain English, short sentences. Say what to change on the page or in the journey, with a URL when you have one.
+- Avoid buzzwords and consultant filler (e.g. "leverage", "synergy", "unlock", "north star", "double down", "ecosystem", "touchpoint").
+- Keep teasers to max 2 sentences (filled in later by an editor pass).`;
 
 export async function analyzeFunnel(params: {
   siteUrl: string;
@@ -135,7 +137,7 @@ Return JSON with this exact shape:
       { "type": "positive|warning|negative", "text": "...", "url": "..." }
     ],
     "recommendations": ["...", "...", "..."],
-    "teaser": "Max 2 sentences that summarize without revealing details"
+    "teaser": "Max 2 short sentences in plain English (a human editor may tighten this later)"
   },
   "consideration": { ...same keys... },
   "conversion": { ...same keys... },

@@ -24,6 +24,11 @@ export async function fetchUrlAsMinimalCrawledPage(startUrl: string): Promise<Cr
     const titleMatch = html.match(/<title[^>]*>([^<]*)<\/title>/i);
     const title = titleMatch?.[1]?.replace(/\s+/g, " ").trim() || finalUrl;
 
+    const metaDescription =
+      html.match(/<meta[^>]+name=["']description["'][^>]*content=["']([^"']+)["'][^>]*>/i)?.[1]?.trim() ||
+      html.match(/<meta[^>]+content=["']([^"']+)["'][^>]*name=["']description["'][^>]*>/i)?.[1]?.trim() ||
+      "";
+
     const body = html
       .replace(/<script[\s\S]*?<\/script>/gi, " ")
       .replace(/<style[\s\S]*?<\/style>/gi, " ")
@@ -33,12 +38,14 @@ export async function fetchUrlAsMinimalCrawledPage(startUrl: string): Promise<Cr
       .trim()
       .slice(0, 55_000);
 
-    if (body.length < 80) return null;
+    // Some important flow pages (booking/checkout) are JS-heavy and render mostly client-side,
+    // leaving very little visible text in raw HTML. Keep them anyway so flows-mode doesn't hard-fail.
+    if (body.length < 40 && !metaDescription && title.length < 4) return null;
 
     return {
       url: finalUrl,
       title,
-      markdown: `# ${title}\n\n${body}`,
+      markdown: `# ${title}\n\n${metaDescription ? `${metaDescription}\n\n` : ""}${body}`,
     };
   } catch {
     return null;

@@ -1,3 +1,4 @@
+import { ensureTenActionsByImpact } from "@/lib/action-list-top10";
 import type { FunnelAnalysis, ScanRecord, SpecialistFocus } from "@/lib/scan-types";
 
 type FunnelPhaseKey = "awareness" | "consideration" | "conversion" | "retention";
@@ -43,7 +44,7 @@ function padLens(out: string[], fallbacks: string[]): string[] {
 export function deriveSpecialistFocus(scan: ScanRecord): SpecialistFocus {
   const fa = scan.funnel_analysis;
   const rows = scan.classifications ?? [];
-  const actions = scan.action_list?.actions ?? [];
+  const actions = ensureTenActionsByImpact(scan.action_list?.actions ?? []);
   const flows = scan.communication_map?.flows ?? [];
 
   const reco = (phase: FunnelPhaseKey) =>
@@ -55,29 +56,48 @@ export function deriveSpecialistFocus(scan: ScanRecord): SpecialistFocus {
   for (const r of reco("conversion")) dedupePush(cro, r);
   for (const a of actions.filter((x) => x.impact === "high")) dedupePush(cro, a.action);
   const croFb = [
-    "Tighten the path from consideration pages to checkout (fewer dead ends).",
-    "Add reassurance microcopy next to payment and shipping decisions.",
-    "Make the primary conversion action visually dominant above the fold on key pages.",
+    "Make it obvious what to click next between “interested” pages and checkout — fewer side paths.",
+    "Next to pay and shipping, say clearly what happens with delivery, returns, and support.",
+    "On the pages that matter for sales, the main button should be the one people notice first.",
   ];
 
   const crm: string[] = [];
-  for (const t of takeFindings(fa?.retention, ["negative", "warning"])) dedupePush(crm, t);
-  for (const r of reco("retention")) dedupePush(crm, r);
-  for (const f of flows) {
-    if (f.status === "missing" || f.status === "partial") {
-      dedupePush(crm, f.recommendation || `${f.name}: strengthen this lifecycle touchpoint.`);
-    }
+  // CRM/Loyalty is hard to "observe" from a crawl. Prefer a must-have blueprint:
+  // Which conversations must exist + exactly what they should link to / send traffic to.
+  const mustHave = flows
+    .filter((f) => f.channel === "email" || f.channel === "on_site" || f.channel === "paid_ads")
+    .filter((f) => f.priority === "critical" || f.priority === "high")
+    .slice(0, 10);
+
+  for (const f of mustHave) {
     if (crm.length >= MAX) break;
+    if (f.status !== "ready") {
+      const firstLink =
+        f.steps?.map((s) => s.link_to).find((x) => typeof x === "string" && x.length > 0) ?? null;
+      const firstDest =
+        f.steps?.map((s) => s.drive_traffic_to).find((x) => typeof x === "string" && x.length > 0) ?? null;
+      const dest = firstDest || firstLink;
+      const where = dest ? ` → send clicks to ${dest}` : "";
+      const label = f.status === "missing" ? "Missing" : "Partial";
+      dedupePush(crm, `${label}: ${f.name}${where}.`);
+    }
   }
+
+  // Add one retention insight if available, but keep it action-shaped.
+  for (const r of reco("retention")) {
+    if (crm.length >= MAX) break;
+    dedupePush(crm, r);
+  }
+
+  // If we never see any on-site email capture across meaningful pages, call it out.
   const signupWeak = rows.filter((r) => !r.data.has_email_signup && r.data.funnel_stage !== "none");
-  if (signupWeak.length)
-    dedupePush(
-      crm,
-      `${signupWeak.length} page(s) lack a clear email capture — add a lightweight signup path where intent is high.`
-    );
+  if (signupWeak.length && crm.length < MAX) {
+    dedupePush(crm, `No clear email capture on ${signupWeak.length} key page(s) — add a signup surface where intent is highest.`);
+  }
+
   const crmFb = [
-    "Sequence post-signup emails to mirror the pages users visit before buying.",
-    "Add explicit win-back or nurture branches where flows are partial or missing.",
+    "Define the must-have conversations (welcome, browse/cart abandon, post‑purchase, win‑back, VIP) and pick the exact pages each email should drive to.",
+    "If a flow exists but has weak destinations, fix the landing pages first (shipping/returns, product, collection, tracking).",
   ];
 
   const seo: string[] = [];
@@ -86,9 +106,21 @@ export function deriveSpecialistFocus(scan: ScanRecord): SpecialistFocus {
     const noMeta = rows.filter((r) => !r.data.seo_basics?.has_meta_description).length;
     const noOg = rows.filter((r) => !r.data.seo_basics?.has_og_tags).length;
     const noH1 = rows.filter((r) => !r.data.seo_basics?.has_h1).length;
-    if (noMeta) dedupePush(seo, `${noMeta}/${n} sampled pages are missing meta descriptions — fix high-traffic URLs first.`);
-    if (noOg) dedupePush(seo, `${noOg}/${n} pages lack Open Graph tags — improve link previews on social + search.`);
-    if (noH1) dedupePush(seo, `${noH1}/${n} pages are missing a clear H1 — align one primary heading with search intent.`);
+    if (noMeta)
+      dedupePush(
+        seo,
+        `${noMeta} of ${n} pages we saw have no short description for Google — start with the URLs that already get traffic.`
+      );
+    if (noOg)
+      dedupePush(
+        seo,
+        `${noOg} of ${n} pages have no preview image/text for links — when someone shares a link it looks blank.`
+      );
+    if (noH1)
+      dedupePush(
+        seo,
+        `${noH1} of ${n} pages have no clear main heading — pick one H1 that matches what people search for.`
+      );
   }
   for (const r of rows) {
     if (seo.length >= MAX) break;
@@ -97,8 +129,8 @@ export function deriveSpecialistFocus(scan: ScanRecord): SpecialistFocus {
   }
   for (const r of reco("awareness")) if (/meta|og|title|snippet|search|seo/i.test(r)) dedupePush(seo, r);
   const seoFb = [
-    "Standardize title + meta patterns for templates (PLP, PDP, blog).",
-    "Add concise, intent-matched descriptions on pages that rank or receive direct traffic.",
+    "Use the same pattern for page titles and short descriptions on product lists, product pages, and articles.",
+    "On pages that already get visits, write the description like you’re answering the search in one line.",
   ];
 
   const content: string[] = [];
@@ -113,18 +145,26 @@ export function deriveSpecialistFocus(scan: ScanRecord): SpecialistFocus {
       dedupePush(content, q);
   }
   const contentFb = [
-    "Tighten hero copy so the offer and next step are obvious in under 5 seconds.",
-    "Add proof (logos, outcomes, reviews) adjacent to claims that drive consideration.",
+    "At the top of the page, say what you sell and what to do next — someone new should get it in a few seconds.",
+    "Put logos, numbers, or quotes right next to the claims that make people hesitate.",
   ];
 
   const business: string[] = [];
   if (scan.action_list?.teaser) dedupePush(business, scan.action_list.teaser);
-  for (const a of actions.slice(0, 4)) dedupePush(business, `${a.action} (${a.impact} impact · ${a.effort} effort)`);
+  for (const a of actions.slice(0, 4)) {
+    const ie =
+      a.impact === "high" && a.effort === "low"
+        ? " — big payoff, small job"
+        : a.impact === "high"
+          ? " — big payoff, more work"
+          : "";
+    dedupePush(business, `${a.action}${ie}`);
+  }
   for (const r of reco("conversion")) dedupePush(business, r);
   for (const r of reco("consideration")) dedupePush(business, r);
   const businessFb = [
-    "Ship the top 1–2 high-impact / low-effort fixes this week, then re-scan.",
-    "Align owners per action (CRO vs lifecycle vs SEO) so work does not stall.",
+    "Pick one or two fixes that pay off fast and ship them this week, then run the scan again.",
+    "Give each item an owner (site, email, ads) so it doesn’t sit in a doc nobody opens.",
   ];
 
   return {

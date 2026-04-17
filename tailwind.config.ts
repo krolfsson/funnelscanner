@@ -29,6 +29,10 @@ const config: Config = {
           muted: "#C7CEFF",
           dark: "#000111",
         },
+        /** Very light blue panels behind scorecard blocks */
+        scorecard: {
+          mist: "#eef2ff",
+        },
         accent: {
           DEFAULT: "#22D3EE", // electric cyan
           hover: "#06B6D4",
@@ -60,11 +64,27 @@ const config: Config = {
           "0%": { backgroundPosition: "0% 50%" },
           "100%": { backgroundPosition: "100% 50%" },
         },
+        /** Light sweep across the scan progress fill */
+        scanSheen: {
+          "0%": { transform: "translateX(-130%)" },
+          "100%": { transform: "translateX(260%)" },
+        },
+        hudPulse: {
+          "0%, 100%": { opacity: "0.35" },
+          "50%": { opacity: "1" },
+        },
+        cursorBlink: {
+          "0%, 49%": { opacity: "1" },
+          "50%, 100%": { opacity: "0" },
+        },
       },
       animation: {
         "progress-pulse": "progressPulse 0.85s ease-in-out infinite",
         floaty: "floaty 3.2s ease-in-out infinite",
         shimmer: "shimmer 2.6s ease-in-out infinite alternate",
+        "scan-sheen": "scanSheen 2.4s ease-in-out infinite",
+        "hud-pulse": "hudPulse 1.35s ease-in-out infinite",
+        "cursor-blink": "cursorBlink 1s step-end infinite",
       },
     },
   },

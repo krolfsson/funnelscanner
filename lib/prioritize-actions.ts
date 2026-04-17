@@ -1,4 +1,5 @@
 import OpenAI from "openai";
+import { ensureTenActionsByImpact } from "@/lib/action-list-top10";
 import type { ActionList, CommunicationMap, FunnelAnalysis } from "@/lib/scan-types";
 import { openaiAnthropicThenOpenaiJudge } from "@/lib/cross-provider-judge";
 
@@ -34,11 +35,15 @@ function validateActionList(raw: unknown): ActionList {
   return { actions: normalized, teaser };
 }
 
-const SYSTEM = `You are a senior e-commerce growth strategist. Return ONLY valid JSON (no markdown).
+const SYSTEM = `You turn analysis into a short to-do list for a marketing or e-commerce lead. Tone: direct, friendly, no jargon.
+
+Return ONLY valid JSON (no markdown).
 
 Writing constraints:
-- Keep each action "details" to max 2 sentences.
-- Keep the top-level "teaser" to max 2 sentences.`;
+- Return **exactly 10** actions in the "actions" array, ranked 1–10 with "rank" set accordingly. Sort by impact first (high before medium before low), then prefer lower effort within the same impact.
+- Each "action" title should sound like a task in a stand-up (specific verb + object), not a strategy deck headline.
+- "details": max 2 sentences, say what to change and where; avoid buzzwords ("leverage", "optimize", "unlock", "north star").
+- Keep the top-level "teaser" to max 2 sentences (editor pass may refine it).`;
 
 export async function prioritizeActions(params: {
   funnelAnalysis: FunnelAnalysis;
@@ -73,7 +78,7 @@ Communication map:
 ${communicationMap}
 ${focus}
 
-Rank actions by Impact x Effort. Put High Impact + Low Effort first.
+Return **exactly 10** actions. Rank 1 = highest impact (break ties with lower effort first).
 
 Return JSON:
 {
@@ -88,7 +93,7 @@ Return JSON:
       "pages_involved": ["optional", "paths"]
     }
   ],
-  "teaser": "One sentence teaser that doesn't reveal details"
+  "teaser": "One or two plain sentences that sum up the list without naming every URL"
 }`,
       },
     ],
@@ -97,12 +102,13 @@ Return JSON:
   const raw = completion.choices[0]?.message?.content;
   if (!raw) throw new Error("OpenAI returned empty action list");
   const list = validateActionList(JSON.parse(raw));
+  list.actions = ensureTenActionsByImpact(list.actions);
 
   // Multi-provider: OpenAI analyst + Anthropic analyst → OpenAI judge (3 sentences).
   list.teaser = await openaiAnthropicThenOpenaiJudge({
     openai,
     topic: "Prioritized actions teaser",
-    input: JSON.stringify(list.actions.slice(0, 10)),
+    input: JSON.stringify(list.actions),
   });
 
   return list;

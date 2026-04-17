@@ -11,7 +11,7 @@ function documentToPage(doc: Document): CrawledPage | null {
 /** Crawl via officiellt SDK (används av `npm run scan:dev` i Node). */
 export async function crawlSite(
   startUrl: string,
-  options: { limit?: number; timeoutSeconds?: number } = {}
+  options: { limit?: number; timeoutSeconds?: number; onlyMainContent?: boolean } = {}
 ): Promise<CrawledPage[]> {
   const apiKey = process.env.FIRECRAWL_API_KEY;
   if (!apiKey) {
@@ -21,6 +21,7 @@ export async function crawlSite(
   const client = new Firecrawl({ apiKey });
   const limit = options.limit ?? 100;
   const timeout = options.timeoutSeconds ?? 300;
+  const onlyMainContent = options.onlyMainContent ?? true;
 
   const job: CrawlJob = await client.crawl(startUrl, {
     limit,
@@ -28,7 +29,7 @@ export async function crawlSite(
     pollInterval: 2,
     scrapeOptions: {
       formats: ["markdown"],
-      onlyMainContent: true,
+      onlyMainContent,
     },
   });
 

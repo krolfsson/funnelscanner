@@ -23,8 +23,8 @@ async function openaiAnalyst(params: {
   topic: string;
   input: string;
 }): Promise<string> {
-  const system = `You are a senior CRM + business development consultant.
-Write a tight premium teaser. Do NOT mention AI, models, or providers.`;
+  const system = `You write very short summaries for busy site owners.
+Use plain English, two sentences max, no jargon. Do NOT mention AI, models, or providers.`;
 
   const completion = await params.openai.chat.completions.create({
     model: pickOpenAIModel(),
@@ -45,8 +45,8 @@ async function anthropicAnalyst(params: {
   if (!apiKey) throw new Error("Missing ANTHROPIC_API_KEY in environment");
 
   const client = new Anthropic({ apiKey });
-  const system = `You are a senior CRM + business development consultant.
-Write a tight premium teaser. Do NOT mention AI, models, or providers.`;
+  const system = `You write very short summaries for busy site owners.
+Use plain English, two sentences max, no jargon. Do NOT mention AI, models, or providers.`;
 
   const msg = await client.messages.create({
     model: pickAnthropicModel(),
@@ -75,15 +75,15 @@ export async function judgeTwoSentenceSummary(params: {
   topic: string;
   context: string;
 }): Promise<string> {
-  const system = `You are an editor for premium consulting deliverables.
+  const system = `You are an editor tightening copy for a busy site owner (a few years in e-commerce, not a consultant).
 Return ONLY JSON (no markdown).
 
 Rules:
 - Output MUST be exactly 2 sentences (no more, no less).
-- Tone: confident, specific, consultant-grade (CRM + growth strategy).
+- Tone: clear, specific, human — like a good Slack summary after a review.
 - No fluff, no mentions of AI/models/providers.
-- Do NOT reveal specific issues, numbers, percentages, or exact page URLs.
-- Keep it slightly cryptic and outcome-oriented so it invites an unlock.`;
+- Avoid buzzwords ("leverage", "unlock", "north star", "synergy", "ecosystem").
+- Do not paste exact URLs or long lists of issues; you can hint at the theme (e.g. checkout worry, weak proof on pricing).`;
 
   const completion = await params.openai.chat.completions.create({
     model: pickOpenAIModel(),

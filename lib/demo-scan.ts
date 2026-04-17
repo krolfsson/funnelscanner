@@ -54,7 +54,7 @@ export function buildSiftioTestDemoPayload(): {
         has_email_signup: true,
         has_reviews: false,
         seo_basics: { has_meta_description: true, has_og_tags: true, has_h1: true },
-        quality_notes: "Strong positioning; tighten proof near primary CTA.",
+        quality_notes: "People get what you sell; add a proof line or logo row right by the main button.",
       },
     },
     {
@@ -69,7 +69,7 @@ export function buildSiftioTestDemoPayload(): {
         has_email_signup: false,
         has_reviews: false,
         seo_basics: { has_meta_description: true, has_og_tags: false, has_h1: true },
-        quality_notes: "Good structure; missing comparison proof and urgency framing.",
+        quality_notes: "Easy to read; add one comparison row (who each plan is for) and a plain “why buy now” line.",
       },
     },
     {
@@ -84,7 +84,7 @@ export function buildSiftioTestDemoPayload(): {
         has_email_signup: false,
         has_reviews: false,
         seo_basics: { has_meta_description: false, has_og_tags: false, has_h1: true },
-        quality_notes: "Checkout is clear but trust + reassurance could be stronger mid-flow.",
+        quality_notes: "Form is fine; say more about delivery, returns, and who to contact if something breaks.",
       },
     },
   ];
@@ -93,71 +93,72 @@ export function buildSiftioTestDemoPayload(): {
     score,
     teaser,
     recommendations: [
-      "Tighten primary CTA clarity on the highest-intent pages.",
-      "Add proof where decisions happen (pricing/checkout).",
-      "Reduce steps between intent and conversion.",
+      "Say in one sentence what you want the visitor to do next on your busiest pages.",
+      "Put reviews, logos, or a short result line right where people choose a plan or pay.",
+      "Count clicks from “I’m interested” to “paid” and remove steps that don’t need to be there.",
     ],
     findings: [
-      { type: "positive" as const, text: "Clear value proposition and readable layout.", url: pages[0].url },
-      { type: "warning" as const, text: "Some high-intent pages lack strong proof near the CTA.", url: pages[1].url },
-      { type: "negative" as const, text: "Checkout introduces avoidable friction mid-flow.", url: pages[2].url },
+      { type: "positive" as const, text: "Homepage explains the offer quickly and the layout is easy to scan.", url: pages[0].url },
+      { type: "warning" as const, text: "Pricing page doesn’t show enough “others like me” proof next to the buy button.", url: pages[1].url },
+      { type: "negative" as const, text: "Checkout still makes people pause — shipping and trust copy feel thinner than the rest.", url: pages[2].url },
     ],
   });
 
   const funnel_analysis: FunnelAnalysis = {
     overall_score: 72,
-    awareness: mkPhase(7, "Strong top-of-funnel clarity — next step is tightening proof density."),
-    consideration: mkPhase(6, "Consideration path is readable — proof and urgency need alignment."),
-    conversion: mkPhase(5, "Conversion path is close — friction and reassurance are the unlock."),
-    retention: mkPhase(6, "Retention hooks exist — lifecycle sequencing can be sharper."),
+    awareness: mkPhase(7, "People understand what you sell; you can still make the first screen feel safer with proof."),
+    consideration: mkPhase(6, "Browsing and comparing works; help people decide with clearer comparisons and reasons to act."),
+    conversion: mkPhase(5, "You’re close to a smooth buy flow — the last steps need clearer delivery, returns, and support info."),
+    retention: mkPhase(6, "You’ve started repeat visits and email; tighten what happens in the first week after signup."),
   };
 
   const communication_map: CommunicationMap = {
-    teaser: "Flows are partially covered — the biggest gap is consistent follow-through after intent spikes.",
+    teaser:
+      "Email after signup is partly there; what’s missing is the same story from the site (pricing → checkout) showing up in the inbox.",
     flows: [
       {
         channel: "email",
-        name: "Welcome + nurture",
+        name: "Welcome + follow-up",
         status: "partial",
         priority: "high",
-        recommendation: "Add a tighter bridge from signup intent to first value moment.",
+        recommendation: "Send 2–3 short emails after signup that repeat the same promise and next step they saw on the site.",
         steps: [
           {
             step: 1,
-            description: "Capture intent on homepage",
+            description: "Homepage: confirm what they signed up for",
             existing_page: pages[0].url,
             action: "use_existing",
-            note: "CTA exists — improve proof placement.",
+            note: "Button exists — add one proof line next to it.",
           },
           {
             step: 2,
-            description: "Explain pricing decision",
+            description: "Pricing: help them pick a plan",
             existing_page: pages[1].url,
             action: "use_existing",
-            note: "Needs stronger comparison proof.",
+            note: "Add a simple “this plan if you…” row and one customer quote.",
           },
           {
             step: 3,
-            description: "Reduce checkout anxiety",
+            description: "Checkout: calm last-minute worry",
             existing_page: pages[2].url,
             action: "use_existing",
-            note: "Add reassurance + microcopy at friction points.",
+            note: "Say delivery time, return window, and how to reach a human in plain language.",
           },
         ],
       },
       {
         channel: "on_site",
-        name: "On-site prompts",
+        name: "Small nudges on the site",
         status: "missing",
         priority: "medium",
-        recommendation: "Add lightweight prompts that connect browsing to the next best step.",
+        recommendation: "On pricing, try one honest banner or line (“Most teams pick X because…”) that points to checkout.",
         steps: [
           {
             step: 1,
-            description: "Intent-based prompt on pricing",
+            description: "Short nudge on pricing when someone scrolls",
             existing_page: null,
             action: "create_new",
-            note: "Not detected as a consistent pattern.",
+            note: "We didn’t see a steady pattern in the crawl — worth adding if you want more people to finish.",
           },
         ],
       },
@@ -165,71 +166,142 @@ export function buildSiftioTestDemoPayload(): {
   };
 
   const action_list: ActionList = {
-    teaser: "Top wins cluster around proof placement, checkout reassurance, and lifecycle follow-through.",
+    teaser:
+      "Ten moves ordered by payoff: tighten proof and checkout first, then lifecycle and SEO hygiene, then the longer-run brand and analytics habits.",
     actions: [
       {
         rank: 1,
-        action: "Strengthen proof near primary conversion CTAs",
+        action: "Put proof next to the buy buttons on pricing and checkout",
         impact: "high",
         effort: "low",
         details:
-          "Move testimonials, logos, and outcome metrics closer to the decision points on pricing and checkout.",
-        related_flow: "Welcome + nurture",
+          "Move one testimonial, a logo row, or a single number (e.g. “4.8/5”) up against the main button on those two URLs.",
+        related_flow: "Welcome + follow-up",
         pages_involved: [pages[1].url, pages[2].url],
       },
       {
         rank: 2,
-        action: "Reduce checkout friction and anxiety",
+        action: "Rewrite the scary parts of checkout (shipping + payment)",
         impact: "high",
         effort: "medium",
         details:
-          "Tighten copy at the shipping step and add reassurance (returns, delivery timelines) without adding new pages.",
-        related_flow: "Welcome + nurture",
+          "Add 2–3 short lines: when it ships, how returns work, and what to do if the card fails — no new pages needed.",
+        related_flow: "Welcome + follow-up",
         pages_involved: [pages[2].url],
       },
       {
         rank: 3,
-        action: "Improve lifecycle sequencing after signup",
+        action: "Match post-signup emails to what they actually viewed",
+        impact: "high",
+        effort: "medium",
+        details:
+          "If they came from pricing, the first email should talk plans; if from homepage, repeat the main promise then point to pricing.",
+        related_flow: "Welcome + follow-up",
+        pages_involved: [pages[0].url],
+      },
+      {
+        rank: 4,
+        action: "Add one on-site nudge from pricing to checkout",
+        impact: "high",
+        effort: "medium",
+        details:
+          "A single honest line (“Most teams pick Pro because…”) above the fold on pricing with a clear button to checkout.",
+        related_flow: "Small nudges on the site",
+        pages_involved: [pages[1].url],
+      },
+      {
+        rank: 5,
+        action: "Fix meta + link previews on checkout and pricing",
+        impact: "medium",
+        effort: "low",
+        details:
+          "Short descriptions and OG tags so search and shares don’t look empty on the URLs people pass around.",
+        related_flow: "Welcome + follow-up",
+        pages_involved: [pages[1].url, pages[2].url],
+      },
+      {
+        rank: 6,
+        action: "Add FAQ-style headings on the plan comparison",
+        impact: "medium",
+        effort: "low",
+        details:
+          "Use the questions support already hears (“Can I cancel?”, “Do you invoice?”) as H2s with one-paragraph answers.",
+        related_flow: "Welcome + follow-up",
+        pages_involved: [pages[1].url],
+      },
+      {
+        rank: 7,
+        action: "Tighten homepage hero: offer, proof, one next step",
         impact: "medium",
         effort: "medium",
         details:
-          "Align email touchpoints to the pages users actually visit before purchase (pricing vs homepage).",
-        related_flow: "Welcome + nurture",
+          "First screen should say what you sell, show one proof strip, and repeat the same CTA you use in paid campaigns.",
+        related_flow: "Welcome + follow-up",
         pages_involved: [pages[0].url],
+      },
+      {
+        rank: 8,
+        action: "Instrument a simple funnel from pricing view to purchase",
+        impact: "medium",
+        effort: "high",
+        details:
+          "Events or goals for pricing → add to cart (if any) → checkout started → purchase so you can see where drop-off moves after copy changes.",
+        related_flow: "Welcome + follow-up",
+        pages_involved: [pages[1].url, pages[2].url],
+      },
+      {
+        rank: 9,
+        action: "Document tone rules for forms and error states",
+        impact: "low",
+        effort: "low",
+        details:
+          "Checkout and account errors should sound like your brand, not the browser default — one short style note for devs and copy.",
+        related_flow: "Welcome + follow-up",
+        pages_involved: [pages[2].url],
+      },
+      {
+        rank: 10,
+        action: "Quarterly sweep of stale promos and footers",
+        impact: "low",
+        effort: "low",
+        details:
+          "Remove expired codes and old campaign lines sitewide so nobody hits a dead promise after you ship the bigger fixes.",
+        related_flow: "Welcome + follow-up",
+        pages_involved: [pages[0].url, pages[1].url],
       },
     ],
   };
 
   const specialist_focus: SpecialistFocus = {
     cro: [
-      "Shipping step adds doubt — surface delivery/returns timelines without adding new pages.",
-      "Proof is strong on the homepage but thin at pricing and checkout where decisions happen.",
-      "Primary checkout CTA competes with secondary links — reduce escape routes on the last step.",
-      "Align microcopy on form errors with the brand voice (less generic validation text).",
+      "People stall at shipping because it doesn’t say when the box leaves or how returns work — add two plain sentences.",
+      "Homepage has proof; pricing and checkout don’t — copy one strong proof block down to those pages.",
+      "Checkout still shows a lot of links that compete with “Pay” — hide or move the ones that aren’t for buyers.",
+      "Error messages under the form still sound like the default system text — rewrite them in your normal brand voice.",
     ],
     crm: [
-      "Welcome/nurture exists but the handoff from signup → first value is slower than it should be.",
-      "Post-purchase and win-back sequences are not visible from the crawled pages (likely gaps).",
-      "Lifecycle emails should mirror the pricing → checkout path users actually take.",
-      "Add explicit segmentation triggers (cart, pricing visits) instead of one-size-fits-all nurture.",
+      "After signup the first useful thing should arrive fast; right now the gap feels a bit long.",
+      "We don’t see clear “you already bought” or “come back” emails from the crawl — worth checking if they exist off-site.",
+      "Emails should repeat the same path people took on the site: homepage story → pricing choice → checkout.",
+      "Split the list lightly: one track for people who only saw pricing, another for people who almost paid.",
     ],
     seo: [
-      "Checkout lacks meta description — fix snippets for URLs that get shared or bookmarked.",
-      "Open Graph is inconsistent — pricing misses OG tags while the homepage has them.",
-      "Comparison content is strong for humans but headings could better match search intents.",
-      "Add FAQ-style headings on high-intent pages where people compare plans.",
+      "Checkout has no short Google blurb — write one line that says what you sell and who it’s for.",
+      "Homepage has link-preview tags; pricing doesn’t — add the same so shares and Slack unfurls look intentional.",
+      "Headings are fine for reading but a bit generic for search — use the words people actually type.",
+      "On the plan-compare page, add questions as headings (“Can I cancel?”, “Do you invoice?”) that match real searches.",
     ],
     content: [
-      "Hero is clear, but the ‘why now’ and risk reversal are underplayed on the homepage.",
-      "Pricing explains features, not outcomes — tighten outcome-led bullets next to tiers.",
-      "Trust signals are uneven — bring testimonials/logos closer to claims that trigger doubt.",
-      "Checkout copy is functional but cold — warm reassurance where anxiety spikes (payment).",
+      "Homepage says what you do but not why act today or what happens if it’s wrong — add one line for each.",
+      "Pricing lists features; add one line per tier that says who it’s for and what outcome they get.",
+      "Proof is strong in one place and missing in another — keep the same level of “others trust us” near every big claim.",
+      "Checkout reads like a form, not a person — one friendly line before card entry lowers drop-off.",
     ],
     business: [
-      "Rank #1: move proof to decision points (pricing + checkout) — high impact, low effort.",
-      "Rank #2: reduce checkout anxiety (shipping + returns microcopy) — high impact, medium effort.",
-      "Rank #3: tighten lifecycle sequencing after signup — medium impact, medium effort.",
-      "Ship #1–2 this week, then re-measure conversion on pricing → checkout.",
+      "Do #1 first: proof by the buttons on pricing + checkout — quick change, usually visible in metrics.",
+      "Then #2: plain shipping/returns/payment help on checkout — a bit more writing, same page.",
+      "Then #3: emails that match what they clicked — medium lift, fewer confused unsubscribes.",
+      "Ship #1 and #2 this week, watch checkout completion, then tweak #3.",
     ],
   };
 

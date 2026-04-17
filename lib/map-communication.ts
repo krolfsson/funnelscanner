@@ -43,6 +43,10 @@ function validateCommunicationMap(raw: unknown): CommunicationMap {
     .map((f) => ({
       channel: typeof f.channel === "string" ? f.channel : "email",
       name: typeof f.name === "string" ? f.name : "Flow",
+      evidence:
+        f.evidence === "observed" || f.evidence === "inferred"
+          ? (f.evidence as "observed" | "inferred")
+          : "inferred",
       status:
         f.status === "ready" || f.status === "partial" || f.status === "missing"
           ? (f.status as "ready" | "partial" | "missing")
@@ -61,6 +65,9 @@ function validateCommunicationMap(raw: unknown): CommunicationMap {
             .map((s) => ({
               step: Number(s.step) || 0,
               description: typeof s.description === "string" ? s.description : "",
+              link_to: typeof s.link_to === "string" ? s.link_to : null,
+              drive_traffic_to: typeof s.drive_traffic_to === "string" ? s.drive_traffic_to : null,
+              trigger: typeof s.trigger === "string" ? s.trigger : "",
               existing_page: typeof s.existing_page === "string" ? s.existing_page : null,
               action:
                 s.action === "use_existing" || s.action === "create_new"
@@ -78,11 +85,14 @@ function validateCommunicationMap(raw: unknown): CommunicationMap {
   return { flows: normalizedFlows, teaser };
 }
 
-const SYSTEM = `You are a senior Marketing Automation strategist. Return ONLY valid JSON (no markdown).
+const SYSTEM = `You map what happens on the website to follow-ups (email, ads, on-site). Write for someone who runs the shop day to day — clear and concrete, not slide-deck language.
+
+Return ONLY valid JSON (no markdown).
 
 Writing constraints:
-- Keep the flow-level "recommendation" to max 2 sentences.
-- Keep the top-level "teaser" to max 2 sentences.`;
+- Flow names, step descriptions, and notes: plain English. Say who does what and on which page when possible.
+- Avoid buzzwords ("orchestrate", "lifecycle", "omnichannel", "synergy", "touchpoint"); use normal words instead.
+- Keep each flow "recommendation" to max 2 sentences. Keep the top-level "teaser" to max 2 sentences (editor pass may refine it).`;
 
 export async function mapCommunication(params: {
   siteUrl: string;
@@ -119,10 +129,16 @@ Funnel analysis:
 ${funnelAnalysis}
 ${focus}
 
-Map existing pages to the marketing flows they should be used in, and identify missing pages that must be created.
+Important: a crawl cannot reliably tell you what emails/ads already exist in their tools. So treat this as a MUST-HAVE blueprint:
+- Define which conversations/flows must exist.
+- For each step, specify exactly what page the click should go to (link_to) and which page should receive traffic (drive_traffic_to) when relevant.
+- Decide "ready/partial/missing" based on whether the required destination pages and on-site capture surfaces exist in the pages list. Do NOT mark "ready" just because the business *should* have it.
+- Set flow.evidence = "inferred" unless there is strong on-site evidence (e.g. an on-site signup capture page/component) that suggests the flow is live.
+
+Map existing pages to these flows, and identify missing pages that must be created.
 
 Flows to map:
-- EMAIL: Welcome, Abandoned Cart, Post Purchase, Win-back, Review Request, VIP/Loyalty, Re-engagement
+- EMAIL: Welcome, Browse Abandonment, Abandoned Cart, Post Purchase, Review Request, Win-back, VIP/Loyalty
 - PAID ADS: Top/Middle/Bottom retargeting, Google Shopping, Google Search
 - ON-SITE: Pop-ups/email capture, Exit intent, Cross-sell/upsell
 
@@ -134,11 +150,15 @@ Return JSON:
       "name": "Welcome Flow",
       "status": "ready|partial|missing",
       "priority": "critical|high|medium|low",
+      "evidence": "observed|inferred",
       "steps": [
         {
           "step": 1,
           "description": "...",
+          "trigger": "what starts this step",
           "existing_page": "/path-or-full-url-or-null",
+          "link_to": "/path-or-full-url-or-null",
+          "drive_traffic_to": "/path-or-full-url-or-null",
           "action": "use_existing|create_new",
           "note": "..."
         }

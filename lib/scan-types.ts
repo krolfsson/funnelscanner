@@ -41,6 +41,12 @@ export type FunnelAnalysis = {
 export type CommunicationMapStep = {
   step: number;
   description: string;
+  /** Primary page the step should link to / send traffic to. */
+  link_to?: string | null;
+  /** If this step is about driving traffic (ads/on-site), what destination page should be the target. */
+  drive_traffic_to?: string | null;
+  /** What event/audience starts this step (e.g. "signup", "viewed product", "abandoned cart"). */
+  trigger?: string;
   existing_page: string | null;
   action: "use_existing" | "create_new";
   note: string;
@@ -51,6 +57,11 @@ export type CommunicationMapFlow = {
   name: string;
   status: "ready" | "partial" | "missing";
   priority: "critical" | "high" | "medium" | "low";
+  /**
+   * We usually can't observe "what emails exist" from a crawl; this map is primarily a blueprint.
+   * evidence=inferred means "based on best practice + the pages we saw".
+   */
+  evidence?: "observed" | "inferred";
   steps: CommunicationMapStep[];
   recommendation: string;
 };

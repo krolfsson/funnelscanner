@@ -1,6 +1,7 @@
 import { classifyPage } from "@/lib/classify-page";
 import { analyzeFunnel } from "@/lib/analyze-funnel";
 import type { CrawledPage } from "@/lib/crawl-map";
+import { ensureTenActionsByImpact } from "@/lib/action-list-top10";
 import { buildSiftioTestDemoPayload, isSiftioTestDemoInput } from "@/lib/demo-scan";
 import { crawlSiteHttp } from "@/lib/crawl-site-http";
 import { fetchDrillDownFlowPages, mergeCrawledPagesByUrl } from "@/lib/drill-down-flow-pages";
@@ -40,8 +41,12 @@ function sleep(ms: number): Promise<void> {
 }
 
 async function runSiftioTestDemoScan(scanId: string, displayUrl: string): Promise<void> {
-  const { pages, classifications, funnel_analysis, communication_map, action_list, specialist_focus } =
-    buildSiftioTestDemoPayload();
+  const payload = buildSiftioTestDemoPayload();
+  const { pages, classifications, funnel_analysis, communication_map, specialist_focus } = payload;
+  const action_list = {
+    ...payload.action_list,
+    actions: ensureTenActionsByImpact(payload.action_list.actions),
+  };
 
   patchScan(scanId, {
     status: "crawling",
@@ -128,13 +133,18 @@ export async function runScanPipeline(scanId: string): Promise<void> {
     const scanMode = initial.mode ?? "domain";
     const flowUrls = (initial.flow_urls ?? []).filter(Boolean);
     const focusNotes = initial.focus_notes?.trim();
+    const deep = Boolean(initial.paid);
 
     patchScan(scanId, {
       status: "crawling",
       phaseLabel:
         scanMode === "flows"
-          ? "Fetching specified flow URLs…"
-          : "Crawling site (discovering pages)…",
+          ? deep
+            ? "Fetching specified flow URLs (deep)…"
+            : "Fetching specified flow URLs…"
+          : deep
+            ? "Crawling site (deep, full-page)…"
+            : "Crawling site (discovering pages)…",
       progress: 12,
     });
 
@@ -155,8 +165,11 @@ export async function runScanPipeline(scanId: string): Promise<void> {
       try {
         pages = await crawlSiteHttp(startUrl, {
           // Lower default keeps Firecrawl credit use down (402 = insufficient credits).
-          limit: Number(process.env.SCAN_CRAWL_LIMIT || 8),
+          limit: deep
+            ? Number(process.env.SCAN_CRAWL_LIMIT_PAID || process.env.SCAN_CRAWL_LIMIT || 16)
+            : Number(process.env.SCAN_CRAWL_LIMIT || 8),
           timeoutSeconds: 240,
+          onlyMainContent: !deep,
           // Slightly slower polling reduces 429 (req/min) on small Firecrawl plans.
           pollIntervalSeconds: Math.max(
             2,
@@ -188,7 +201,9 @@ export async function runScanPipeline(scanId: string): Promise<void> {
     const drillMax =
       usedFirecrawlFallback || scanMode === "flows"
         ? 0
-        : Math.max(0, Math.min(12, Number(process.env.SCAN_DRILL_DOWN_MAX ?? 0)));
+        : deep
+          ? Math.max(0, Math.min(18, Number(process.env.SCAN_DRILL_DOWN_MAX_PAID ?? process.env.SCAN_DRILL_DOWN_MAX ?? 6)))
+          : Math.max(0, Math.min(12, Number(process.env.SCAN_DRILL_DOWN_MAX ?? 0)));
     if (drillMax > 0) {
       patchScan(scanId, {
         phaseLabel: "Drilling into key flows (cart, checkout, forms)…",

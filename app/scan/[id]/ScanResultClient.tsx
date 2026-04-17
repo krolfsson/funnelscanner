@@ -6,8 +6,19 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { heuristicFunnelScores } from "@/lib/scorecard-heuristic";
 import { deriveSpecialistFocus } from "@/lib/specialist-focus";
-import type { ScanRecord } from "@/lib/scan-types";
+import type { ActionItem, ScanRecord } from "@/lib/scan-types";
+import { ensureTenActionsByImpact } from "@/lib/action-list-top10";
 import { ScorecardPreview } from "./ScorecardPreview";
+import {
+  scorecardDivider,
+  scorecardEyebrow,
+  scorecardInset,
+  scorecardShell,
+} from "./scorecard-shell";
+
+/** Same row treatment as “Every page we looked at” (list cards + hover). */
+const detailListItemClass =
+  "rounded-xl border border-brand/10 bg-white p-5 text-left shadow-sm transition hover:border-brand/20 hover:shadow-md";
 
 type StatusPayload = {
   id: string;
@@ -32,22 +43,29 @@ type ProgressStep = {
   key: "crawl" | "structure" | "audit" | "map" | "rank" | "ready";
   label: string;
   detail: string;
+  /** Extra line while this step is active — dual-model / pipeline flavor. */
+  inference?: string;
 };
 
 function StepCheckbox({ state }: { state: "done" | "active" | "todo" }) {
   const base =
-    "mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border text-[11px] leading-none";
+    "relative mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border text-[11px] leading-none";
   if (state === "todo") {
     return <span className={`${base} border-slate-300 bg-white`} aria-hidden="true" />;
   }
   return (
     <span
       className={`${base} border-brand-muted bg-brand-soft text-brand-dark ${
-        state === "active" ? "ring-2 ring-brand-muted/70 ring-offset-1 ring-offset-white" : ""
+        state === "active"
+          ? "shadow-[0_0_0_1px_rgba(34,211,238,0.35),0_0_14px_rgba(34,211,238,0.2)] ring-2 ring-accent/50 ring-offset-1 ring-offset-white"
+          : ""
       }`}
       aria-hidden="true"
     >
-      ✓
+      {state === "active" ? (
+        <span className="absolute inset-0.5 rounded-[2px] bg-gradient-to-br from-accent/25 to-transparent animate-hud-pulse" />
+      ) : null}
+      <span className="relative z-[1]">✓</span>
     </span>
   );
 }
@@ -64,11 +82,69 @@ function to10(score01: number): number {
 function SpecialistBullets({ items }: { items: string[] }) {
   const lines = items.filter(Boolean).slice(0, 4);
   return (
-    <ul className="list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-slate-700">
+    <ul className="list-disc space-y-2 pl-5 text-sm leading-relaxed text-slate-700 marker:text-brand/50">
       {lines.map((line, i) => (
         <li key={i}>{line}</li>
       ))}
     </ul>
+  );
+}
+
+function firstSharpLine(details: string, maxLen = 118): string {
+  const t = details.trim().replace(/\s+/g, " ");
+  if (!t) return "";
+  const end = t.search(/[.!?]\s/);
+  if (end !== -1) return t.slice(0, end + 1).trim();
+  return t.length > maxLen ? `${t.slice(0, maxLen - 1)}…` : t;
+}
+
+function impactSharp(i: ActionItem["impact"]): string {
+  if (i === "high") return "High impact";
+  if (i === "medium") return "Medium impact";
+  return "Lower impact";
+}
+
+function effortSharp(e: ActionItem["effort"]): string {
+  if (e === "low") return "Ship fast";
+  if (e === "medium") return "Some build";
+  return "Big project";
+}
+
+/** Ranks 1–4 from the prioritised list — explicit # so the queue is obvious. */
+function BusinessManagementRanked({ actions }: { actions: ActionItem[] }) {
+  const top = ensureTenActionsByImpact(actions).slice(0, 4);
+  return (
+    <div className={`${scorecardInset} overflow-hidden p-0`}>
+      <div className="border-b border-brand/10 bg-brand/[0.06] px-3 py-2">
+        <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-brand">
+          Priority queue
+        </p>
+        <p className="mt-0.5 text-[11px] font-medium leading-snug text-slate-700">
+          Ranks <span className="font-semibold text-brand">#1–#4</span> from your full 1–10 list — same order, zero ambiguity.
+        </p>
+      </div>
+      <ol className="list-none divide-y divide-brand/[0.08] p-0">
+        {top.map((a) => (
+          <li key={a.rank} className="flex gap-3 px-3 py-3">
+            <div className="flex w-11 shrink-0 items-start justify-end border-r border-brand/15 pr-2 pt-0.5">
+              <span className="font-mono text-lg font-bold leading-none tabular-nums text-brand">#{a.rank}</span>
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold leading-snug text-slate-900">{a.action}</p>
+              <p className="mt-1 text-xs leading-snug text-slate-600">{firstSharpLine(a.details)}</p>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                <span className="rounded border border-brand/20 bg-white px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-brand">
+                  {impactSharp(a.impact)}
+                </span>
+                <span className="rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-600">
+                  {effortSharp(a.effort)}
+                </span>
+              </div>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }
 
@@ -86,7 +162,7 @@ function SpecialistCard({
   pills: string[];
 }) {
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-card">
+    <div className={`${scorecardShell} p-5 sm:p-6`}>
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           <p className="text-sm font-semibold text-slate-900">{title}</p>
@@ -94,7 +170,7 @@ function SpecialistCard({
             {pills.map((p) => (
               <span
                 key={p}
-                className="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-600"
+                className="rounded-full border border-brand/15 bg-white/90 px-2.5 py-0.5 text-[11px] font-medium text-brand-dark/90"
               >
                 {p}
               </span>
@@ -102,13 +178,13 @@ function SpecialistCard({
           </div>
         </div>
         <div className="shrink-0 text-right">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Score</p>
-          <p className="mt-1 text-2xl font-semibold tabular-nums tracking-tight text-slate-900">
+          <p className={`${scorecardEyebrow} tracking-[0.12em] text-brand/70`}>Score</p>
+          <p className="mt-1 text-2xl font-semibold tabular-nums tracking-tight text-brand">
             {to10(score)}
-            <span className="text-sm text-slate-500">/10</span>
+            <span className="text-sm font-medium text-slate-500">/10</span>
           </p>
           {locked ? (
-            <span className="mt-1 inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
+            <span className="mt-1 inline-flex rounded-full border border-brand/10 bg-white/80 px-2 py-0.5 text-[11px] font-semibold text-brand-dark/80">
               In full report
             </span>
           ) : null}
@@ -132,19 +208,23 @@ function Accordion({
 }) {
   const [open, setOpen] = useState(defaultOpen);
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white shadow-card">
+    <div className={`${scorecardShell} overflow-hidden`}>
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-start justify-between gap-4 px-6 py-5 text-left"
+        className={`flex w-full items-start justify-between gap-4 px-6 py-5 text-left transition-colors hover:bg-white/30 ${
+          open ? `border-b ${scorecardDivider}` : ""
+        }`}
       >
         <div className="min-w-0">
           <p className="text-sm font-semibold text-slate-900">{title}</p>
-          {subtitle ? <p className="mt-1 text-xs text-slate-600">{subtitle}</p> : null}
+          {subtitle ? <p className="mt-1 text-xs leading-relaxed text-slate-600">{subtitle}</p> : null}
         </div>
-        <span className="mt-0.5 shrink-0 text-sm font-semibold text-slate-600">{open ? "–" : "+"}</span>
+        <span className="mt-0.5 shrink-0 text-sm font-semibold text-brand/50">{open ? "–" : "+"}</span>
       </button>
-      {open ? <div className="border-t border-slate-200 px-6 py-6">{children}</div> : null}
+      {open ? (
+        <div className={`border-t ${scorecardDivider} bg-white/35 px-6 py-6`}>{children}</div>
+      ) : null}
     </div>
   );
 }
@@ -154,33 +234,137 @@ const PROGRESS_STEPS: ProgressStep[] = [
     key: "crawl",
     label: "Reading your site",
     detail: "We gather the pages we can see so nothing important is skipped.",
+    inference: "Edge crawl only — models stay cold until we have raw pages.",
   },
   {
     key: "structure",
     label: "Making sense of each page",
     detail: "Each URL gets a simple label — what it’s for, and where it sits in the journey.",
+    inference: "OpenAI (GPT) emits strict JSON per URL — stage × competency, validated shape.",
   },
   {
     key: "audit",
     label: "Spotting patterns",
     detail: "We look at how the story holds together from first visit to repeat visit.",
+    inference:
+      "OpenAI + Claude each score the funnel independently; a judge pass merges divergent reads into teasers.",
   },
   {
     key: "map",
     label: "Following the journey",
     detail: "We connect what people see on the site to what usually happens next (email, ads, on-site).",
+    inference: "Dual comms drafts (OpenAI ↔ Claude), then synthesis — same cross-check, new surface.",
   },
   {
     key: "rank",
     label: "Picking what to fix first",
-    detail: "We stack ideas by what likely moves the needle vs. how heavy the lift is.",
+    detail: "We sort ideas by what probably helps sales vs. how much work each one is.",
+    inference: "Impact × effort gets a second opinion stack before your ranked 1–10 list is sealed.",
   },
   {
     key: "ready",
     label: "Your page is ready",
-    detail: "You get a clear snapshot now; the deepest notes stay behind the paywall until you unlock.",
+    detail: "You can read the summary now; the longest write-ups stay in the paid report.",
+    inference: "Pipeline closed — artifacts ready to render.",
   },
 ];
+
+const HUD_TICKERS: Record<ProgressStep["key"], string[]> = {
+  crawl: ["edge ▸ sitemap + routes", "fetch ▸ parallel pulls", "normalize ▸ canonicalize"],
+  structure: ["openai ▸ classify (json)", "labels ▸ stage × type", "validate ▸ strict shape"],
+  audit: ["openai ▸ funnel draft", "claude ▸ 2nd read", "judge ▸ merge + teaser", "cross-check ▸ conflicts"],
+  map: ["openai ▸ comms draft", "claude ▸ alt map", "judge ▸ synth flows"],
+  rank: ["openai ▸ rank v1", "claude ▸ challenge", "judge ▸ lock top-10"],
+  ready: ["persist ▸ saved", "ui ▸ scorecard render"],
+};
+
+function aiHudLanes(active: ProgressStep["key"]): { openai: boolean; claude: boolean; judge: boolean } {
+  switch (active) {
+    case "crawl":
+      return { openai: false, claude: false, judge: false };
+    case "structure":
+      return { openai: true, claude: false, judge: false };
+    case "audit":
+    case "map":
+    case "rank":
+      return { openai: true, claude: true, judge: true };
+    case "ready":
+      return { openai: false, claude: false, judge: false };
+    default:
+      return { openai: false, claude: false, judge: false };
+  }
+}
+
+function ScanLoadingAiHud({ activeKey }: { activeKey: ProgressStep["key"] }) {
+  const [tick, setTick] = useState(0);
+  const lanes = aiHudLanes(activeKey);
+  const lines = HUD_TICKERS[activeKey];
+
+  useEffect(() => {
+    setTick(0);
+  }, [activeKey]);
+
+  useEffect(() => {
+    if (lines.length <= 1) return;
+    const t = setInterval(() => setTick((i) => (i + 1) % lines.length), 2400);
+    return () => clearInterval(t);
+  }, [activeKey, lines.length]);
+
+  const line = lines[tick % lines.length] ?? lines[0];
+
+  return (
+    <div className="mb-5 space-y-3">
+      <div className="flex flex-wrap gap-2">
+        <span
+          className={`inline-flex min-w-[5.5rem] flex-col rounded-lg border px-2.5 py-1.5 transition-all duration-300 ${
+            lanes.openai
+              ? "border-accent/40 bg-gradient-to-br from-slate-950 to-brand text-white shadow-[0_0_16px_rgba(34,211,238,0.18)]"
+              : "border-slate-200/80 bg-white/80 text-slate-500"
+          }`}
+        >
+          <span className="text-[9px] font-bold uppercase tracking-[0.18em] text-accent">OpenAI</span>
+          <span className={`text-[10px] font-semibold ${lanes.openai ? "text-white" : ""}`}>GPT stack</span>
+        </span>
+        <span
+          className={`inline-flex min-w-[5.5rem] flex-col rounded-lg border px-2.5 py-1.5 transition-all duration-300 ${
+            lanes.claude
+              ? "border-violet-400/50 bg-gradient-to-br from-slate-950 via-[#1a1033] to-brand text-white shadow-[0_0_16px_rgba(167,139,250,0.2)]"
+              : "border-slate-200/80 bg-white/80 text-slate-500"
+          }`}
+        >
+          <span className="text-[9px] font-bold uppercase tracking-[0.18em] text-violet-300">Claude</span>
+          <span className={`text-[10px] font-semibold ${lanes.claude ? "text-white" : ""}`}>Anthropic</span>
+        </span>
+        <span
+          className={`inline-flex min-w-[5.5rem] flex-col rounded-lg border px-2.5 py-1.5 transition-all duration-300 ${
+            lanes.judge
+              ? "border-brand-muted/60 bg-gradient-to-br from-brand to-[#051030] text-white shadow-[0_0_14px_rgba(0,4,53,0.35)]"
+              : "border-slate-200/80 bg-white/80 text-slate-500"
+          }`}
+        >
+          <span className="text-[9px] font-bold uppercase tracking-[0.18em] text-brand-muted">Judge</span>
+          <span className={`text-[10px] font-semibold ${lanes.judge ? "text-white" : ""}`}>Merge layer</span>
+        </span>
+      </div>
+      <div className="relative overflow-hidden rounded-lg border border-slate-800 bg-slate-950 px-3 py-2.5 shadow-inner">
+        <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(105deg,transparent_40%,rgba(34,211,238,0.04)_50%,transparent_60%)]" />
+        <p className="font-mono text-[10px] leading-relaxed text-slate-300">
+          <span className="select-none text-accent/80">λ </span>
+          <span className="text-slate-500">reasoning_trace</span>
+          <span className="text-accent animate-cursor-blink">▍</span>
+        </p>
+        <p className="mt-1.5 min-h-[1.1rem] font-mono text-[11px] leading-snug tracking-tight text-accent/95">
+          <span className="block truncate whitespace-nowrap">{line}</span>
+        </p>
+      </div>
+      <p className="text-[10px] font-medium uppercase tracking-[0.2em] text-slate-400">
+        {lanes.openai || lanes.claude
+          ? "OpenAI ↔ Claude cross-check · judge synthesizes"
+          : "Models idle · edge workers fetching"}
+      </p>
+    </div>
+  );
+}
 
 function activeStepKey(status: StatusPayload["status"]): ProgressStep["key"] {
   switch (status) {
@@ -254,6 +438,60 @@ function impactTone(impact?: string): "money" | "warn" | "neutral" {
   if (impact === "high") return "money";
   if (impact === "medium") return "warn";
   return "neutral";
+}
+
+function flowStatusPlain(s: string): string {
+  switch (s) {
+    case "ready":
+      return "Looks covered";
+    case "partial":
+      return "Only partly there";
+    case "missing":
+      return "Hard to see on the site";
+    default:
+      return s;
+  }
+}
+
+function flowPriorityPlain(p: string): string {
+  switch (p) {
+    case "critical":
+      return "Do this first";
+    case "high":
+      return "High priority";
+    case "medium":
+      return "Medium priority";
+    case "low":
+      return "When you have time";
+    default:
+      return p;
+  }
+}
+
+function effortPlain(e: string): string {
+  switch (e) {
+    case "low":
+      return "Quick to ship";
+    case "medium":
+      return "Some work";
+    case "high":
+      return "Bigger project";
+    default:
+      return e;
+  }
+}
+
+function impactPlain(i: string): string {
+  switch (i) {
+    case "high":
+      return "High payoff";
+    case "medium":
+      return "Medium payoff";
+    case "low":
+      return "Smaller payoff";
+    default:
+      return i;
+  }
 }
 
 export function ScanResultClient() {
@@ -391,51 +629,92 @@ export function ScanResultClient() {
       </header>
 
       {loading ? (
-        <section className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-card sm:p-8">
-          <p className="mb-3 text-sm font-semibold text-slate-800">{status.phaseLabel}</p>
-          <div className="mb-4 h-2 overflow-hidden rounded-full bg-slate-100">
-            <div
-              className="h-full rounded-full bg-brand transition-[width] duration-500 ease-out animate-progress-pulse"
-              style={{ width: `${Math.max(5, status.progress)}%` }}
-            />
-          </div>
-          <div className="mt-6 space-y-3">
-            {PROGRESS_STEPS.map((step) => {
-              const st = stepState(activeKey, step.key);
-              return (
-                <div key={step.key} className="flex gap-3">
-                  <div className="w-6">
-                    <StepCheckbox state={st} />
+        <section className={`relative overflow-hidden ${scorecardShell} p-6 sm:p-8`}>
+          <div
+            className="pointer-events-none absolute -right-20 -top-28 h-64 w-64 rounded-full bg-accent/[0.06] blur-3xl"
+            aria-hidden="true"
+          />
+          <div
+            className="pointer-events-none absolute -bottom-24 -left-16 h-52 w-52 rounded-full bg-brand/[0.07] blur-3xl"
+            aria-hidden="true"
+          />
+
+          <div className="relative">
+            <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.22em] text-brand/55">Live pipeline</p>
+            <p className="mb-4 text-sm font-semibold text-slate-800">{status.phaseLabel}</p>
+
+            <div className="relative mb-2 h-2.5 overflow-hidden rounded-full border border-brand/10 bg-slate-900/[0.05] shadow-inner">
+              <div
+                className="relative h-full overflow-hidden rounded-full bg-gradient-to-r from-brand via-[#0c2870] to-brand transition-[width] duration-500 ease-out"
+                style={{ width: `${Math.max(5, status.progress)}%` }}
+              >
+                <div
+                  className="pointer-events-none absolute inset-y-0 w-[42%] bg-gradient-to-r from-transparent via-white/35 to-transparent animate-scan-sheen"
+                  aria-hidden="true"
+                />
+              </div>
+            </div>
+            <p className="mb-5 font-mono text-[10px] tabular-nums text-slate-500">
+              progress_pct={Math.round(status.progress)}
+              <span className="mx-1.5 text-slate-300">·</span>
+              stage={activeKey}
+            </p>
+
+            <ScanLoadingAiHud activeKey={activeKey} />
+
+            <div className="space-y-2.5 border-t border-slate-200/90 pt-5">
+              {PROGRESS_STEPS.map((step) => {
+                const st = stepState(activeKey, step.key);
+                return (
+                  <div
+                    key={step.key}
+                    className={`flex gap-3 rounded-xl py-1.5 pl-1.5 pr-2 transition-colors ${
+                      st === "active"
+                        ? "bg-gradient-to-r from-brand-soft/80 via-white/90 to-transparent ring-1 ring-accent/25 shadow-sm"
+                        : ""
+                    }`}
+                  >
+                    <div className="w-6 shrink-0">
+                      <StepCheckbox state={st} />
+                    </div>
+                    <div className="min-w-0">
+                      <p
+                        className={
+                          st === "active"
+                            ? "text-sm font-semibold text-slate-900"
+                            : st === "done"
+                              ? "text-sm font-medium text-slate-800"
+                              : "text-sm font-medium text-slate-500"
+                        }
+                      >
+                        {step.label}
+                      </p>
+                      <p
+                        className={
+                          st === "active"
+                            ? "mt-0.5 text-xs text-slate-600"
+                            : "mt-0.5 text-xs text-slate-500"
+                        }
+                      >
+                        {step.detail}
+                      </p>
+                      {st === "active" && step.inference ? (
+                        <p className="mt-2 border-l-2 border-accent/40 pl-2 font-mono text-[10px] leading-relaxed text-brand/90">
+                          {step.inference}
+                        </p>
+                      ) : null}
+                    </div>
                   </div>
-                  <div className="min-w-0">
-                    <p
-                      className={
-                        st === "active"
-                          ? "text-sm font-semibold text-slate-900"
-                          : st === "done"
-                            ? "text-sm font-medium text-slate-800"
-                            : "text-sm font-medium text-slate-500"
-                      }
-                    >
-                      {step.label}
-                    </p>
-                    <p
-                      className={
-                        st === "active"
-                          ? "mt-0.5 text-xs text-slate-600"
-                          : "mt-0.5 text-xs text-slate-500"
-                      }
-                    >
-                      {step.detail}
-                    </p>
-                  </div>
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
+            <p className="mt-5 text-xs leading-relaxed text-slate-500">
+              Most sites finish in about a minute or two.
+              <span className="mt-1 block font-mono text-[10px] text-slate-400">
+                wall_clock_eta ≈ 60–120s · provider round-trips batched
+              </span>
+            </p>
           </div>
-          <p className="mt-6 text-xs leading-relaxed text-slate-500">
-            Most sites finish in about a minute or two.
-          </p>
         </section>
       ) : null}
 
@@ -457,144 +736,80 @@ export function ScanResultClient() {
 
           {scan.funnel_analysis && specialistScores && specialistFocus ? (
             <section className="space-y-6">
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-card">
-                  <div className="flex items-start justify-between gap-4">
-                    <div>
-                      <p className="text-sm font-semibold text-slate-900">The journey</p>
-                      <p className="mt-1 text-xs text-slate-600">
-                        {paid
-                          ? "Everything below is open — same scores, full detail."
-                          : "You see the shape of the journey now; the deepest notes unlock later."}
-                      </p>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Whole picture</p>
-                      <p className="mt-1 text-3xl font-semibold tabular-nums tracking-tight text-slate-900">
-                        {scan.funnel_analysis.overall_score}
-                        <span className="text-sm text-slate-500">/100</span>
-                      </p>
-                    </div>
-                  </div>
-                  <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
-                    {[
-                      { k: "Getting found", v: scan.funnel_analysis.awareness.score },
-                      { k: "Choosing", v: scan.funnel_analysis.consideration.score },
-                      { k: "Buying", v: scan.funnel_analysis.conversion.score },
-                      { k: "Coming back", v: scan.funnel_analysis.retention.score },
-                    ].map((x) => (
-                      <div key={x.k} className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
-                        <p className="text-xs font-semibold text-slate-600">{x.k}</p>
-                        <p className="mt-0.5 font-semibold tabular-nums text-slate-900">
-                          {x.v}/10
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-card">
-                  <div className="flex items-start justify-between gap-4">
-                    <div>
-                      <p className="text-sm font-semibold text-slate-900">Five angles</p>
-                      <p className="mt-1 text-xs text-slate-600">
-                        {paid
-                          ? "Each box is a few concrete tweaks, not jargon."
-                          : "We open one angle for free; the rest come with the full report."}
-                      </p>
-                    </div>
-                    {!paid ? (
-                      <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">
-                        1 free · 4 in full report
-                      </span>
-                    ) : null}
-                  </div>
-                  <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
-                    {[
-                      { k: "Checkout", v: specialistScores.cro },
-                      { k: "Email", v: specialistScores.crm },
-                      { k: "Search", v: specialistScores.seo },
-                      { k: "Story", v: specialistScores.content },
-                      { k: "Next steps", v: specialistScores.business },
-                    ].map((x) => (
-                      <div key={x.k} className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
-                        <p className="text-xs font-semibold text-slate-600">{x.k}</p>
-                        <p className="mt-0.5 font-semibold tabular-nums text-slate-900">
-                          {to10(x.v)}/10
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
+              {!paid ? (
+                <p className="text-xs leading-relaxed text-slate-600">
+                  <span className="font-semibold text-slate-800">CRO & Optimization</span> is fully open;{" "}
+                  <span className="font-semibold text-slate-800">CRM, SEO, Content, and Business Management</span>{" "}
+                  unlock with the full report.
+                </p>
+              ) : null}
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <SpecialistCard
-                  title="Checkout & conversion"
+                  title="CRO & Optimization"
                   score={specialistScores.cro}
                   locked={false}
-                  pills={["Forms", "Buttons", "Trust"]}
+                  pills={["Friction", "Checkout", "Forms"]}
                   preview={
-                    <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-3">
+                    <div className={`${scorecardInset} px-3 py-3`}>
                       <SpecialistBullets items={specialistFocus.cro} />
                     </div>
                   }
                 />
                 <SpecialistCard
-                  title="Email & coming back"
+                  title="CRM & Loyalty"
                   score={specialistScores.crm}
                   locked={!paid}
-                  pills={["Follow-up", "Rhythm", "Loyalty"]}
+                  pills={["Lifecycle", "Email", "Retention"]}
                   preview={
-                    <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-3">
+                    <div className={`${scorecardInset} px-3 py-3`}>
                       <SpecialistBullets items={specialistFocus.crm} />
                     </div>
                   }
                 />
                 <SpecialistCard
-                  title="Search & snippets"
+                  title="SEO & Discovery"
                   score={specialistScores.seo}
                   locked={!paid}
-                  pills={["Titles", "Previews", "Headings"]}
+                  pills={["Snippets", "Structure", "Indexing"]}
                   preview={
-                    <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-3">
+                    <div className={`${scorecardInset} px-3 py-3`}>
                       <SpecialistBullets items={specialistFocus.seo} />
                     </div>
                   }
                 />
                 <SpecialistCard
-                  title="Words & story"
+                  title="Content & Messaging"
                   score={specialistScores.content}
                   locked={!paid}
-                  pills={["Clarity", "Proof", "Promise"]}
+                  pills={["Story", "Proof", "Offer"]}
                   preview={
-                    <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-3">
+                    <div className={`${scorecardInset} px-3 py-3`}>
                       <SpecialistBullets items={specialistFocus.content} />
                     </div>
                   }
                 />
-                <SpecialistCard
-                  title="What to do first"
-                  score={specialistScores.business}
-                  locked={!paid}
-                  pills={["Big wins", "Quick fixes", "Order"]}
-                  preview={
-                    <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-3">
-                      <SpecialistBullets items={specialistFocus.business} />
-                    </div>
-                  }
-                />
+                <div className="sm:col-span-2">
+                  <SpecialistCard
+                    title="Business Management"
+                    score={specialistScores.business}
+                    locked={!paid}
+                    pills={["Ranks 1–4", "Impact order", "Execution stack"]}
+                    preview={
+                      <BusinessManagementRanked actions={scan.action_list?.actions ?? []} />
+                    }
+                  />
+                </div>
               </div>
             </section>
           ) : null}
 
           {!paid && socialLabels(scan.social_links).length ? (
-            <section className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-card sm:p-8">
+            <section className={`${scorecardShell} p-6 sm:p-8`}>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <p className="text-sm font-semibold text-slate-900">Social profiles we spotted</p>
                   <p className="mt-1 text-xs text-slate-600">
-                    Short take on tone, CTAs, and how people move — ships with the full report.
+                    A short read on tone, buttons, and how traffic moves — included when you buy the full report.
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -608,15 +823,15 @@ export function ScanResultClient() {
           ) : null}
 
           {!paid ? (
-            <section className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-card sm:p-8">
+            <section className={`${scorecardShell} p-6 sm:p-8`}>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <p className="text-sm font-semibold text-slate-900">More in the full report</p>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <Pill tone="money">High impact</Pill>
-                  <Pill tone="warn">Low-hanging wins</Pill>
-                  <Pill>Consultant walkthrough</Pill>
+                  <Pill tone="money">Big levers</Pill>
+                  <Pill tone="warn">Quick wins</Pill>
+                  <Pill>Walkthrough notes</Pill>
                 </div>
               </div>
             </section>
@@ -625,49 +840,51 @@ export function ScanResultClient() {
           {scan.funnel_analysis ? (
             <section className="space-y-4">
               <Accordion
-                title="Funnel audit · details"
-                subtitle="Open sections show everything; blurred parts ship with the full report."
+                title="Findings in more detail"
+                subtitle="Everything open here you can read in full. Blurred blocks are only in the paid report."
               >
-
-              <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-card sm:p-8">
-                <p className="text-sm font-semibold text-slate-900">📢 Awareness (free preview)</p>
+              <div className="space-y-4 sm:space-y-5">
+              <div>
+                <p className="text-sm font-semibold text-slate-900">Awareness</p>
                 <p className="mt-1 text-xs leading-relaxed text-slate-500">
-                  Highlights + top recommendations.
+                  First impression — what’s already clear and what to tighten while people discover you.
                 </p>
 
-                <div className="mt-5 space-y-3">
+                <ul className="mt-4 space-y-3">
                   {(scan.funnel_analysis.awareness.findings ?? []).slice(0, 8).map((f, idx) => (
-                    <div key={idx} className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                    <li key={idx} className={detailListItemClass}>
                       <p className="text-sm text-slate-800">{f.text}</p>
                       {f.url ? (
-                        <p className="mt-2 truncate font-mono text-[11px] text-slate-500">{f.url}</p>
+                        <p className="mt-2 truncate font-mono text-xs text-slate-500">{f.url}</p>
                       ) : null}
-                    </div>
+                    </li>
                   ))}
-                </div>
+                </ul>
 
                 {(scan.funnel_analysis.awareness.recommendations ?? []).length ? (
-                  <div className="mt-6">
-                    <p className="text-sm font-semibold text-slate-900">Top recommendations</p>
-                    <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm text-slate-700">
+                  <div className="mt-5">
+                    <p className="text-sm font-semibold text-slate-900">What we’d try first</p>
+                    <ul className="mt-3 space-y-3">
                       {scan.funnel_analysis.awareness.recommendations.slice(0, 3).map((r, idx) => (
-                        <li key={idx}>{r}</li>
+                        <li key={idx} className={detailListItemClass}>
+                          <p className="text-sm leading-relaxed text-slate-700">{r}</p>
+                        </li>
                       ))}
                     </ul>
                   </div>
                 ) : null}
               </div>
 
-              <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-card sm:p-8">
+              <div>
                 <div className="flex items-start justify-between gap-4">
                   <div>
-                    <p className="text-sm font-semibold text-slate-900">🎯 Consideration</p>
+                    <p className="text-sm font-semibold text-slate-900">Consideration</p>
                     {!paid ? (
                       <div className="mt-2 space-y-3">
                         <div className="flex flex-wrap gap-2">
-                          <Pill tone="money">Revenue lift</Pill>
-                          <Pill>Trust & proof</Pill>
-                          <Pill>Decision friction</Pill>
+                          <Pill tone="money">More revenue</Pill>
+                          <Pill>Trust</Pill>
+                          <Pill>Hard choices</Pill>
                         </div>
                       </div>
                     ) : null}
@@ -681,29 +898,29 @@ export function ScanResultClient() {
 
                 {blurWrap(
                   paid,
-                  <div className="mt-5 space-y-3">
+                  <ul className="mt-5 space-y-3">
                     {(scan.funnel_analysis.consideration.findings ?? []).slice(0, 8).map((f, idx) => (
-                      <div key={idx} className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                      <li key={idx} className={detailListItemClass}>
                         <p className="text-sm text-slate-800">{f.text}</p>
                         {f.url ? (
-                          <p className="mt-2 truncate font-mono text-[11px] text-slate-500">{f.url}</p>
+                          <p className="mt-2 truncate font-mono text-xs text-slate-500">{f.url}</p>
                         ) : null}
-                      </div>
+                      </li>
                     ))}
-                  </div>
+                  </ul>
                 )}
               </div>
 
-              <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-card sm:p-8">
+              <div>
                 <div className="flex items-start justify-between gap-4">
                   <div>
-                    <p className="text-sm font-semibold text-slate-900">💰 Conversion</p>
+                    <p className="text-sm font-semibold text-slate-900">Conversion</p>
                     {!paid ? (
                       <div className="mt-2 space-y-3">
                         <div className="flex flex-wrap gap-2">
-                          <Pill tone="money">Checkout leaks</Pill>
-                          <Pill>Friction</Pill>
-                          <Pill>Offer clarity</Pill>
+                          <Pill tone="money">Checkout drops</Pill>
+                          <Pill>Extra steps</Pill>
+                          <Pill>Clear offer</Pill>
                         </div>
                       </div>
                     ) : null}
@@ -717,29 +934,29 @@ export function ScanResultClient() {
 
                 {blurWrap(
                   paid,
-                  <div className="mt-5 space-y-3">
+                  <ul className="mt-5 space-y-3">
                     {(scan.funnel_analysis.conversion.findings ?? []).slice(0, 8).map((f, idx) => (
-                      <div key={idx} className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                      <li key={idx} className={detailListItemClass}>
                         <p className="text-sm text-slate-800">{f.text}</p>
                         {f.url ? (
-                          <p className="mt-2 truncate font-mono text-[11px] text-slate-500">{f.url}</p>
+                          <p className="mt-2 truncate font-mono text-xs text-slate-500">{f.url}</p>
                         ) : null}
-                      </div>
+                      </li>
                     ))}
-                  </div>
+                  </ul>
                 )}
               </div>
 
-              <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-card sm:p-8">
+              <div>
                 <div className="flex items-start justify-between gap-4">
                   <div>
-                    <p className="text-sm font-semibold text-slate-900">❤️ Retention</p>
+                    <p className="text-sm font-semibold text-slate-900">Retention</p>
                     {!paid ? (
                       <div className="mt-2 space-y-3">
                         <div className="flex flex-wrap gap-2">
-                          <Pill tone="money">Repeat revenue</Pill>
-                          <Pill>Email capture</Pill>
-                          <Pill>Loyalty hooks</Pill>
+                          <Pill tone="money">Repeat sales</Pill>
+                          <Pill>Email list</Pill>
+                          <Pill>Come back</Pill>
                         </div>
                       </div>
                     ) : null}
@@ -753,32 +970,32 @@ export function ScanResultClient() {
 
                 {blurWrap(
                   paid,
-                  <div className="mt-5 space-y-3">
+                  <ul className="mt-5 space-y-3">
                     {(scan.funnel_analysis.retention.findings ?? []).slice(0, 8).map((f, idx) => (
-                      <div key={idx} className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                      <li key={idx} className={detailListItemClass}>
                         <p className="text-sm text-slate-800">{f.text}</p>
                         {f.url ? (
-                          <p className="mt-2 truncate font-mono text-[11px] text-slate-500">{f.url}</p>
+                          <p className="mt-2 truncate font-mono text-xs text-slate-500">{f.url}</p>
                         ) : null}
-                      </div>
+                      </li>
                     ))}
-                  </div>
+                  </ul>
                 )}
               </div>
 
-              <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-card sm:p-8">
+              <div>
                 <div className="flex items-start justify-between gap-4">
                   <div>
-                    <p className="text-sm font-semibold text-slate-900">🗺️ Communication map</p>
+                    <p className="text-sm font-semibold text-slate-900">Site and follow-ups</p>
                     {!paid ? (
                       <div className="mt-2 space-y-3">
                         {blurWrap(
                           false,
                           <div className="flex flex-wrap gap-2">
-                            <Pill>Welcome</Pill>
-                            <Pill>Abandoned cart</Pill>
-                            <Pill>Post‑purchase</Pill>
-                            <Pill>Retargeting</Pill>
+                            <Pill>Welcome email</Pill>
+                            <Pill>Left cart</Pill>
+                            <Pill>After purchase</Pill>
+                            <Pill>Ads that follow</Pill>
                           </div>
                         )}
                       </div>
@@ -793,33 +1010,36 @@ export function ScanResultClient() {
 
                 {blurWrap(
                   paid,
-                  <div className="mt-5 space-y-3">
+                  <ul className="mt-5 space-y-3">
                     {(scan.communication_map?.flows ?? []).slice(0, 6).map((f, idx) => (
-                      <div key={idx} className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                      <li key={idx} className={detailListItemClass}>
                         <p className="text-sm font-semibold text-slate-900">{f.name}</p>
                         <p className="mt-1 text-sm text-slate-700">
-                          Status: <span className="font-medium">{f.status}</span> · Priority:{" "}
-                          <span className="font-medium">{f.priority}</span>
+                          Where it stands: <span className="font-medium">{flowStatusPlain(f.status)}</span> · Order:{" "}
+                          <span className="font-medium">{flowPriorityPlain(f.priority)}</span>
                         </p>
                         {f.recommendation ? (
                           <p className="mt-2 text-sm text-slate-600">{f.recommendation}</p>
                         ) : null}
-                      </div>
+                      </li>
                     ))}
-                  </div>
+                  </ul>
                 )}
               </div>
 
-              <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-card sm:p-8">
+              <div>
                 <div className="flex items-start justify-between gap-4">
                   <div>
-                    <p className="text-sm font-semibold text-slate-900">✅ Priority actions</p>
+                    <p className="text-sm font-semibold text-slate-900">What to do first</p>
+                    <p className="mt-1 text-xs text-slate-500">
+                      Ten tasks ranked 1–10 by impact (then speed to ship).
+                    </p>
                     {!paid ? (
                       <div className="mt-2 space-y-3">
                         <div className="flex flex-wrap gap-2">
-                          <Pill tone="money">High impact</Pill>
-                          <Pill tone="warn">Fast wins</Pill>
-                          <Pill>Prioritized</Pill>
+                          <Pill tone="money">Big payoff</Pill>
+                          <Pill tone="warn">Fast to ship</Pill>
+                          <Pill>Already ordered</Pill>
                         </div>
                       </div>
                     ) : null}
@@ -833,60 +1053,61 @@ export function ScanResultClient() {
 
                 {blurWrap(
                   paid,
-                  <div className="mt-5 space-y-3">
-                    {(scan.action_list?.actions ?? []).slice(0, 5).map((a) => (
-                      <div key={a.rank} className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                  <ul className="mt-5 space-y-3">
+                    {ensureTenActionsByImpact(scan.action_list?.actions ?? []).map((a) => (
+                      <li key={a.rank} className={detailListItemClass}>
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <p className="text-sm font-semibold text-slate-900">
                             #{a.rank} {a.action}
                           </p>
                           <div className="flex flex-wrap gap-2">
-                            <Pill tone={impactTone(a.impact)}>{String(a.impact).toUpperCase()} impact</Pill>
-                            <Pill>{String(a.effort).toUpperCase()} effort</Pill>
+                            <Pill tone={impactTone(a.impact)}>{impactPlain(a.impact)}</Pill>
+                            <Pill>{effortPlain(a.effort)}</Pill>
                           </div>
                         </div>
                         <p className="mt-2 text-sm text-slate-700">{a.details}</p>
-                      </div>
+                      </li>
                     ))}
-                  </div>
+                  </ul>
                 )}
               </div>
 
               {!paid ? (
-                <section className="rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-card sm:p-8">
+                <section className={`${detailListItemClass} text-center`}>
                   <p className="text-base font-semibold text-slate-900">
-                    Unlock full report
+                    Get the full write-up
                   </p>
                   <p className="mt-2 text-sm leading-relaxed text-slate-600">
-                    Full analysis + communication map + prioritized action list.
+                    Longer notes on each funnel step, the follow-up map, and the ordered task list — same scan, more depth.
                   </p>
                   <div className="mt-5">
                     <Link
                       href="/"
                       className="inline-flex min-h-11 items-center justify-center rounded-lg bg-brand px-6 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-hover"
                     >
-                      Request full report (wire Stripe next)
+                      Request full report
                     </Link>
                   </div>
                   <p className="mt-3 text-xs text-slate-500">
-                    Payment + PDF export are next milestones.
+                    Card payment and PDF export are on the roadmap next.
                   </p>
                 </section>
               ) : null}
+              </div>
               </Accordion>
             </section>
           ) : null}
 
           <Accordion
-            title="Per URL · LLM tags"
-            subtitle="All classified pages from the crawl."
+            title="Every page we looked at"
+            subtitle="What we tagged each URL as — stage in the journey and page type."
             defaultOpen={false}
           >
             <ul className="space-y-3">
               {(scan.classifications ?? []).map((row) => (
                 <li
                   key={row.url}
-                  className="rounded-xl border border-slate-200/90 bg-white p-5 text-left shadow-sm transition hover:shadow-card"
+                  className={detailListItemClass}
                 >
                   <p className="font-medium text-slate-900">{row.title}</p>
                   <p className="mt-1 truncate font-mono text-xs text-slate-500">{row.url}</p>
@@ -903,9 +1124,9 @@ export function ScanResultClient() {
                 </li>
               ))}
             </ul>
-            {!scan.classifications || scan.classifications.length === 0 ? (
+              {!scan.classifications || scan.classifications.length === 0 ? (
               <p className="text-sm text-slate-500">
-                Nothing went to the LLM — usually sitemap / XML / robots-only noise.
+                No pages were labeled — often that means we only hit sitemaps, XML, or robots files.
               </p>
             ) : null}
           </Accordion>
